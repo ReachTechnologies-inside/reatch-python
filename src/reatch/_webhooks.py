@@ -29,6 +29,7 @@ from reatch._generated.types import WebhookEvent
 
 DEFAULT_TOLERANCE_SECONDS = 300
 
+_MAX_TIMESTAMP = 2**53 - 1
 _SECRET_PREFIX = "whsec_"
 _BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
 _TIMESTAMP = re.compile(r"[0-9]+")
@@ -136,7 +137,12 @@ def verify(
     message_id = _required(headers, "webhook-id")
     timestamp = _required(headers, "webhook-timestamp")
     signatures = _required(headers, "webhook-signature")
-    if _TIMESTAMP.fullmatch(timestamp) is None:
+    # Length first: int() refuses more than 4300 digits, and Node bounds it at 2**53 - 1.
+    if (
+        _TIMESTAMP.fullmatch(timestamp) is None
+        or len(timestamp) > 16
+        or int(timestamp) > _MAX_TIMESTAMP
+    ):
         raise WebhookVerificationError(
             "The webhook-timestamp header is not a Unix time in seconds."
         )

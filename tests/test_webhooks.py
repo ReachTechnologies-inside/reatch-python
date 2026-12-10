@@ -146,9 +146,10 @@ def test_missing_header(name: str) -> None:
         verify(payload=PAYLOAD, headers=headers, secret=SECRET)
 
 
-def test_timestamp_not_a_number() -> None:
+@pytest.mark.parametrize("value", ["12.5", "9" * 5000, str(2**53), "9" * 17])
+def test_timestamp_not_a_number(value: str) -> None:
     headers = headers_for()
-    headers["webhook-timestamp"] = "12.5"
+    headers["webhook-timestamp"] = value
     with pytest.raises(WebhookVerificationError, match="not a Unix time"):
         verify(payload=PAYLOAD, headers=headers, secret=SECRET)
 

@@ -36,7 +36,7 @@ class AsyncWebhooksDeliveriesAttemptsWithResponse(AsyncResourceWithResponse):
 
     async def list(
         self,
-        id: str,
+        webhook_id: str,
         delivery_id: str,
         params: WebhooksDeliveriesAttemptsListParams | None = None,
         *,
@@ -46,7 +46,7 @@ class AsyncWebhooksDeliveriesAttemptsWithResponse(AsyncResourceWithResponse):
         return await self._page(
             OPERATIONS["webhooks.deliveries.attempts.list"],
             (
-                id,
+                webhook_id,
                 delivery_id,
             ),
             params,
@@ -63,7 +63,7 @@ class AsyncWebhooksDeliveriesAttemptsResource(AsyncResource):
 
     def list(
         self,
-        id: str,
+        webhook_id: str,
         delivery_id: str,
         params: WebhooksDeliveriesAttemptsListParams | None = None,
         *,
@@ -73,7 +73,7 @@ class AsyncWebhooksDeliveriesAttemptsResource(AsyncResource):
         return self._page(
             OPERATIONS["webhooks.deliveries.attempts.list"],
             (
-                id,
+                webhook_id,
                 delivery_id,
             ),
             params,
