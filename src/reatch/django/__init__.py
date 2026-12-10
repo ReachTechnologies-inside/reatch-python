@@ -36,6 +36,7 @@ from types import TracebackType
 from typing import Any, Self
 
 from django.conf import settings
+from django.core.mail import EmailMessage
 from django.core.mail.backends.base import BaseEmailBackend
 
 from reatch import Client, ReatchError, RequestOptions
@@ -108,6 +109,21 @@ def _part_content(part: Message) -> bytes:
     )
 
 
+def _content_bytes(content: Any, filename: str) -> bytes:
+    if isinstance(content, str):
+        return content.encode()
+    if isinstance(content, bytes | bytearray | memoryview):
+        return bytes(content)
+    if isinstance(content, EmailMessage):  # a message/rfc822 attachment
+        return content.message().as_bytes()
+    if isinstance(content, Message):
+        return content.as_bytes()
+    raise ValueError(
+        f"The attachment {filename!r} has content of type {type(content).__name__}, "
+        "which cannot be sent."
+    )
+
+
 def _attachment(item: Any) -> AttachmentInput:
     if isinstance(item, Message):  # MIMEBase (Django 5.2), MIMEPart (Django 6.0)
         filename = item.get_filename()
@@ -122,11 +138,15 @@ def _attachment(item: Any) -> AttachmentInput:
             attachment["disposition"] = "inline"
         elif disposition == "attachment":
             attachment["disposition"] = "attachment"
+        elif disposition is not None:
+            raise ValueError(
+                f"The attachment {filename!r} has the unsupported disposition {disposition!r}."
+            )
         return attachment
     filename, content, mimetype = item  # a (filename, content, mimetype) tuple or EmailAttachment
     if not filename:
         raise ValueError("An attachment needs a filename.")
-    data = content.encode() if isinstance(content, str) else bytes(content)
+    data = _content_bytes(content, str(filename))
     guessed = mimetype or mimetypes.guess_type(filename)[0] or _OCTET_STREAM
     return _encode(data, str(filename), str(guessed))
 

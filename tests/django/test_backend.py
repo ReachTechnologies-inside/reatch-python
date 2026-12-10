@@ -465,3 +465,44 @@ def test_verify_with_django_request() -> None:
     headers: Any = request.headers
     event = reatch.Webhooks.verify(payload=body, headers=headers, secret=secret)
     assert event["type"] == "email.delivered"
+
+
+def test_rfc822_attachment_from_django_message(
+    api: Api, backend: Callable[..., EmailBackend]
+) -> None:
+    inner = message(subject="Inner", body="inner body")
+    mail = message()
+    mail.attach("forward.eml", inner, "message/rfc822")
+    assert backend().send_messages([mail]) == 1
+    (attachment,) = api.body["attachments"]
+    assert attachment["content_type"] == "message/rfc822"
+    assert b"Subject: Inner" in base64.b64decode(attachment["content"])
+
+
+def test_rfc822_attachment_from_message(api: Api, backend: Callable[..., EmailBackend]) -> None:
+    inner = message(subject="Inner", body="inner body").message()
+    mail = message()
+    mail.attach("forward.eml", inner, "message/rfc822")
+    assert backend().send_messages([mail]) == 1
+    (attachment,) = api.body["attachments"]
+    assert b"Subject: Inner" in base64.b64decode(attachment["content"])
+
+
+def test_unsupported_content_type_refused(api: Api, backend: Callable[..., EmailBackend]) -> None:
+    bad = message()
+    bad.attachments.append(("a.bin", 42, "application/octet-stream"))
+    with pytest.raises(ValueError, match=r"int"):
+        backend().send_messages([bad])
+    assert backend(fail_silently=True).send_messages([bad, message()]) == 1
+    assert len(api.requests) == 1
+
+
+@LEGACY
+def test_unsupported_disposition_refused(api: Api, backend: Callable[..., EmailBackend]) -> None:
+    part = MIMEApplication(b"x", "zip")
+    part.add_header("Content-Disposition", "form-data", filename="a.zip")
+    mail = message()
+    mail.attach(part)
+    with pytest.raises(ValueError, match=r"form-data"):
+        backend().send_messages([mail])
+    assert api.requests == []
