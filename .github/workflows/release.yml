@@ -1,0 +1,266 @@
+# Releases, off until beta (README "Releasing"). Each job has its own switch, a repository variable:
+#
+#   RELEASE_ENABLED=true  release-please: creates the tag and GitHub release of a merged release pull
+#                         request, then opens or updates the next release pull request from the
+#                         conventional commits on main.
+#   PUBLISH_ENABLED=true  PyPI upload of a released version that is not on PyPI yet, after every check,
+#                         the Django tests and the full conformance suite pass on the released commit.
+#
+# Publishing is two jobs. build (contents: read only) installs, runs the checks and the conformance
+# suite with both clients, and builds the sdist and wheel as a workflow artifact. publish
+# (id-token: write) checks out nothing and runs no project code: it downloads that artifact and uploads
+# it, so no install script, build backend or test can mint the PyPI token.
+#
+# Opening release pull requests needs the RELEASE_PLEASE_TOKEN secret, a token allowed to create pull
+# requests (the organisation does not let workflows open them with their own token). Publishing uses
+# PyPI trusted publishing (OIDC): no PyPI token is stored; the publish job exchanges its OIDC token for a
+# short-lived upload token at PyPI's documented endpoint, without a third-party action. It also needs
+# the CONFORMANCE_READ_TOKEN secret (read access to reatch-sdk-conformance); without it publishing
+# fails. PyPI refuses uploads while pyproject.toml has the "Private :: Do Not Upload" classifier.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  RELEASE_PLEASE: release-please@17.12.0
+  TWINE: twine==7.0.0
+
+jobs:
+  release-please:
+    if: vars.RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Reads release-please-config.json and .release-please-manifest.json from the repository.
+      - name: Tag and release a merged release pull request
+        env:
+          TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+        run: >-
+          npx --yes "$RELEASE_PLEASE" github-release --token "$TOKEN" --repo-url "$GITHUB_REPOSITORY"
+          --target-branch "$GITHUB_REF_NAME"
+          --config-file release-please-config.json --manifest-file .release-please-manifest.json
+
+      - name: Open or update the release pull request
+        env:
+          TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+        run: >-
+          npx --yes "$RELEASE_PLEASE" release-pr --token "$TOKEN" --repo-url "$GITHUB_REPOSITORY"
+          --target-branch "$GITHUB_REF_NAME"
+          --config-file release-please-config.json --manifest-file .release-please-manifest.json
+
+  build:
+    needs: release-please
+    if: vars.PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    defaults:
+      run:
+        working-directory: reatch-python
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: reatch-python
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Version to publish
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python -c 'exec(open("src/reatch/_version.py").read()); print(__version__)')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if ! gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::v$version has no GitHub release: nothing to publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif curl -fsS -o /dev/null "https://pypi.org/pypi/reatch/$version/json" 2> /dev/null; then
+            echo "::notice::reatch $version is already on PyPI."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Fails early; the publish job checks the built metadata again.
+      - name: Package is public
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          if grep -q 'Private :: Do Not Upload' pyproject.toml; then
+            echo '::error::pyproject.toml has the "Private :: Do Not Upload" classifier; remove it to publish (README, Releasing).'
+            exit 1
+          fi
+
+      # A release is never published without the conformance suite passing on this commit.
+      - name: Conformance token
+        if: steps.version.outputs.publish == 'true'
+        env:
+          CONFORMANCE_READ_TOKEN: ${{ secrets.CONFORMANCE_READ_TOKEN }}
+        run: |
+          if [ -z "$CONFORMANCE_READ_TOKEN" ]; then
+            echo "::error::CONFORMANCE_READ_TOKEN is not set: the conformance suite cannot run, so the release is not published."
+            exit 1
+          fi
+
+      - name: Install
+        if: steps.version.outputs.publish == 'true'
+        run: python -m pip install -r requirements-dev.txt -e .
+
+      # The checks of ci.yml, without Django first (as its checks job), then the Django tests.
+      - name: Checks
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          python scripts/gen.py --check
+          python scripts/unasync.py --check
+          ruff check .
+          ruff format --check .
+          mypy --strict src scripts conformance
+          pyright
+          pytest --ignore=tests/django
+          python scripts/check_readme.py
+          python scripts/coverage.py
+
+      - name: Django backend tests
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          python -m pip install -r requirements-django60.txt
+          pytest tests/django
+
+      - uses: actions/checkout@v7
+        if: steps.version.outputs.publish == 'true'
+        with:
+          repository: ${{ github.repository_owner }}/reatch-sdk-conformance
+          token: ${{ secrets.CONFORMANCE_READ_TOKEN }}
+          path: reatch-sdk-conformance
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.publish == 'true'
+        with:
+          node-version: 24
+
+      # Builds dist/ (the reatch-conformance command).
+      - name: Install the conformance suite
+        if: steps.version.outputs.publish == 'true'
+        working-directory: reatch-sdk-conformance
+        run: |
+          npm ci
+          npm run build
+
+      - name: Conformance (sync client)
+        if: steps.version.outputs.publish == 'true'
+        working-directory: reatch-sdk-conformance
+        env:
+          REATCH_HARNESS_CLIENT: sync
+        run: npx reatch-conformance run --harness "python ../reatch-python/conformance/harness.py"
+
+      - name: Conformance (async client)
+        if: steps.version.outputs.publish == 'true'
+        working-directory: reatch-sdk-conformance
+        env:
+          REATCH_HARNESS_CLIENT: async
+        run: npx reatch-conformance run --harness "python ../reatch-python/conformance/harness.py"
+
+      - name: Build and check the distributions
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          python -m build
+          python scripts/check_dist.py dist/*
+
+      - uses: actions/upload-artifact@v7
+        if: steps.version.outputs.publish == 'true'
+        with:
+          name: python-dist
+          path: reatch-python/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds id-token: write, so it checks out nothing and runs no project code: it installs the pinned
+  # twine only, and uploading a built wheel and sdist runs none of their code.
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true' && vars.PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write # PyPI trusted publishing
+    defaults:
+      run:
+        shell: bash # -eo pipefail: a failed token request stops the step
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install twine
+        run: python -m pip install --disable-pip-version-check "$TWINE"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-dist
+          path: ${{ runner.temp }}/dist
+
+      - name: Distributions to publish
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          if [ "$(find "$dist" -type f | wc -l)" -ne 2 ] \
+            || [ ! -f "$dist/reatch-$VERSION-py3-none-any.whl" ] || [ ! -f "$dist/reatch-$VERSION.tar.gz" ]; then
+            echo "::error::the python-dist artifact must hold exactly reatch-$VERSION-py3-none-any.whl and reatch-$VERSION.tar.gz."
+            exit 1
+          fi
+          python - "$dist/reatch-$VERSION-py3-none-any.whl" <<'EOF'
+          import os, sys, zipfile
+          from email.parser import HeaderParser
+          version = os.environ["VERSION"]
+          with zipfile.ZipFile(sys.argv[1]) as wheel:
+              metadata = HeaderParser().parsestr(wheel.read(f"reatch-{version}.dist-info/METADATA").decode())
+          if metadata["Name"] != "reatch" or metadata["Version"] != version:
+              print(f"::error::the wheel holds {metadata['Name']} {metadata['Version']}, not reatch {version}.")
+              sys.exit(1)
+          if "Private :: Do Not Upload" in (metadata.get_all("Classifier") or []):
+              print('::error::the wheel has the "Private :: Do Not Upload" classifier; remove it to publish (README, Releasing).')
+              sys.exit(1)
+          EOF
+          python -m twine check --strict "$dist"/*
+
+      # Trusted publishing without a third-party action: the job's OIDC token (audience "pypi") is
+      # exchanged at PyPI's mint-token endpoint for an upload token valid for 15 minutes. Neither token
+      # is printed or leaves this step.
+      - name: Publish to PyPI
+        run: |
+          oidc=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=pypi" \
+            | python -c 'import json, sys; print(json.load(sys.stdin)["value"])')
+          echo "::add-mask::$oidc"
+          token=$(OIDC="$oidc" python -c 'import json, os; print(json.dumps({"token": os.environ["OIDC"]}))' \
+            | curl -fsS -X POST -H "Content-Type: application/json" --data-binary @- \
+              https://pypi.org/_/oidc/mint-token \
+            | python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+          echo "::add-mask::$token"
+          TWINE_USERNAME=__token__ TWINE_PASSWORD="$token" \
+            python -m twine upload --non-interactive --disable-progress-bar "$RUNNER_TEMP/dist"/*

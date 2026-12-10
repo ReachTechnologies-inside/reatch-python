@@ -6,6 +6,8 @@ dropped silently, errors raised or swallowed by `fail_silently`."""
 # Django ships no type hints (and is not installed in the type-check job): strict checking of
 # this file would only report its unknown types.
 # pyright: basic
+# Without Django (the checks job of CI) its imports cannot be resolved.
+# pyright: reportMissingImports=false
 
 from __future__ import annotations
 
@@ -90,7 +92,8 @@ def backend(client: reatch.Client) -> Callable[..., EmailBackend]:
 def make_part(kind: str, data: bytes, subtype: str, **headers: Any) -> Message:
     """An attachment part: `MIMEBase` family (Django 5.2, deprecated in 6.0) or `MIMEPart`."""
     if kind == "mimepart":
-        if django.VERSION < (6, 0):
+        # Without Django, `import django` resolves to this directory, which has no VERSION.
+        if django.VERSION < (6, 0):  # pyright: ignore[reportAttributeAccessIssue]
             pytest.skip("MIMEPart attachments need Django 6.0")
         part = MIMEPart()
         part.set_content(data, maintype="image", subtype=subtype)

@@ -1,0 +1,182 @@
+# Tests on every push and pull request. No secrets reach the SDK's code: the conformance suite runs
+# against its own mock server on the runner, never a real API.
+#
+# checks (Python 3.11 to 3.14, without Django): generated-file and sync-derivation drift, ruff,
+# mypy --strict, pyright, unit tests, sdist and wheel build and contents, README examples, method
+# coverage.
+# django: the Django backend tests, Python 3.11 with Django 5.2 and Python 3.14 with Django 6.0.
+# conformance: the full conformance suite through each client (sync, async), Python 3.11 and 3.14.
+#
+# Secret: CONFORMANCE_READ_TOKEN (read access to reatch-sdk-conformance). Without it the conformance
+# jobs are skipped with a notice.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CONFORMANCE_REPO: ${{ github.repository_owner }}/reatch-sdk-conformance
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install
+        run: python -m pip install -r requirements-dev.txt -e .
+
+      - name: Generated files are current
+        run: python scripts/gen.py --check
+
+      - name: Sync code is current
+        run: python scripts/unasync.py --check
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format
+        run: ruff format --check .
+
+      - name: mypy
+        run: mypy --strict src scripts conformance
+
+      - name: pyright
+        run: pyright
+
+      # tests/django is skipped without Django; the django job runs it.
+      - name: Unit tests
+        run: pytest --ignore=tests/django
+
+      - name: Build (sdist and wheel)
+        run: python -m build
+
+      # The wheel ships only reatch/** and its metadata; the sdist only src/reatch/**, README.md,
+      # LICENSE and pyproject.toml.
+      - name: Distribution contents
+        run: python scripts/check_dist.py dist/*
+
+      - name: README examples typecheck
+        run: python scripts/check_readme.py
+
+      - name: Method coverage of the pinned API document
+        run: python scripts/coverage.py
+
+  django:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.11'
+            requirements: requirements-django52.txt
+          - python: '3.14'
+            requirements: requirements-django60.txt
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            ${{ matrix.requirements }}
+
+      - name: Install
+        env:
+          REQUIREMENTS: ${{ matrix.requirements }}
+        run: python -m pip install -r requirements-dev.txt -r "$REQUIREMENTS" -e .
+
+      - name: Django backend tests
+        run: pytest tests/django
+
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.14']
+        client: [sync, async]
+    steps:
+      - name: Check the conformance token
+        id: token
+        env:
+          CONFORMANCE_READ_TOKEN: ${{ secrets.CONFORMANCE_READ_TOKEN }}
+        run: |
+          if [ -z "$CONFORMANCE_READ_TOKEN" ]; then
+            echo "::notice::CONFORMANCE_READ_TOKEN is not set: the conformance suite (Python ${{ matrix.python }}, ${{ matrix.client }} client) is skipped."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          path: reatch-python
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          repository: ${{ env.CONFORMANCE_REPO }}
+          token: ${{ secrets.CONFORMANCE_READ_TOKEN }}
+          path: reatch-sdk-conformance
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Node runs the conformance runner and its mock server; the harness runs on Python.
+      - uses: actions/setup-node@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: reatch-sdk-conformance/package-lock.json
+
+      # The harness imports the installed package (and only its runtime dependency, httpx).
+      - name: Install reatch
+        if: steps.token.outputs.present == 'true'
+        working-directory: reatch-python
+        run: python -m pip install -e .
+
+      # Builds dist/ (the reatch-conformance command).
+      - name: Install the conformance suite
+        if: steps.token.outputs.present == 'true'
+        working-directory: reatch-sdk-conformance
+        run: |
+          npm ci
+          npm run build
+
+      - name: Conformance (Python ${{ matrix.python }}, ${{ matrix.client }} client)
+        if: steps.token.outputs.present == 'true'
+        working-directory: reatch-sdk-conformance
+        env:
+          REATCH_HARNESS_CLIENT: ${{ matrix.client }}
+        run: npx reatch-conformance run --harness "python ../reatch-python/conformance/harness.py"

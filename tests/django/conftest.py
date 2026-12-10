@@ -5,6 +5,8 @@
 # Django ships no type hints (and is not installed in the type-check job): strict checking of
 # this file would only report its unknown types.
 # pyright: basic
+# Without Django (the checks job of CI) its imports cannot be resolved.
+# pyright: reportMissingImports=false
 
 from __future__ import annotations
 

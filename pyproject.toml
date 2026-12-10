@@ -30,6 +30,11 @@ path = "src/reatch/_version.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/reatch"]
 
+# The sdist holds the package, README.md, LICENSE and pyproject.toml (scripts/check_dist.py), plus
+# the .gitignore that hatchling always adds.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/reatch"]
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100
