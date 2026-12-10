@@ -6,9 +6,12 @@
 #   PUBLISH_ENABLED=true  PyPI upload of a released version that is not on PyPI yet, after every check,
 #                         the Django tests and the full conformance suite pass on the released commit.
 #
-# Publishing is two jobs. build (contents: read only) installs, runs the checks and the conformance
-# suite with both clients, and builds the sdist and wheel as a workflow artifact. publish
-# (id-token: write) checks out nothing and runs no project code: it downloads that artifact and uploads
+# Publishing is two jobs. build (contents: read only) checks out the release tag v<version> that
+# release-please created, never the newer HEAD of main, so a re-run or a later push cannot upload other
+# code under a released version; it installs, runs the checks and the conformance suite with both
+# clients, and builds the sdist and wheel as a workflow artifact. publish (id-token: write) runs no
+# project code: it checks out only requirements-publish.txt (twine and its dependencies, pinned with
+# hashes) from the commit that runs this workflow, installs that, downloads the artifact and uploads
 # it, so no install script, build backend or test can mint the PyPI token.
 #
 # Opening release pull requests needs the RELEASE_PLEASE_TOKEN secret, a token allowed to create pull
@@ -32,7 +35,6 @@ concurrency:
 
 env:
   RELEASE_PLEASE: release-please@17.12.0
-  TWINE: twine==7.0.0
 
 jobs:
   release-please:
@@ -104,6 +106,27 @@ jobs:
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # Everything from here on runs on the released commit: the tag release-please created for this
+      # version, not main's HEAD, which may already hold later commits under the same version.
+      - uses: actions/checkout@v7
+        if: steps.version.outputs.publish == 'true'
+        with:
+          ref: refs/tags/v${{ steps.version.outputs.version }}
+          path: reatch-python
+          persist-credentials: false
+
+      - name: Released commit
+        if: steps.version.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tagged=$(python -c 'exec(open("src/reatch/_version.py").read()); print(__version__)')
+          if [ "$tagged" != "$VERSION" ]; then
+            echo "::error::the tag v$VERSION holds version $tagged, not $VERSION."
+            exit 1
+          fi
+          echo "::notice::building reatch $VERSION from v$VERSION ($(git rev-parse HEAD))."
 
       # Fails early; the publish job checks the built metadata again.
       - name: Package is public
@@ -198,25 +221,38 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Holds id-token: write, so it checks out nothing and runs no project code: it installs the pinned
-  # twine only, and uploading a built wheel and sdist runs none of their code.
+  # Holds id-token: write, so it runs no project code: it checks out requirements-publish.txt only
+  # (from the commit that runs this workflow, as the workflow itself), installs twine and its
+  # dependencies from it as hash-checked wheels, and uploading a built wheel and sdist runs none of
+  # their code.
   publish:
     needs: build
     if: needs.build.outputs.publish == 'true' && vars.PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read # requirements-publish.txt
       id-token: write # PyPI trusted publishing
     defaults:
       run:
         shell: bash # -eo pipefail: a failed token request stops the step
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: requirements-publish.txt
+          sparse-checkout-cone-mode: false
+          path: publish
+          persist-credentials: false
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
 
+      # Every package pinned with its hashes, wheels only: no source build; an unpinned dependency fails.
       - name: Install twine
-        run: python -m pip install --disable-pip-version-check "$TWINE"
+        run: >-
+          python -m pip install --disable-pip-version-check --require-hashes
+          --only-binary :all: -r publish/requirements-publish.txt
 
       - uses: actions/download-artifact@v8
         with:
@@ -250,17 +286,44 @@ jobs:
 
       # Trusted publishing without a third-party action: the job's OIDC token (audience "pypi") is
       # exchanged at PyPI's mint-token endpoint for an upload token valid for 15 minutes. Neither token
-      # is printed or leaves this step.
+      # is printed or leaves this step. A refused request shows its status and error body (PyPI says
+      # why it refused); an error body holds no token, and a "token" or "value" field is dropped anyway.
       - name: Publish to PyPI
         run: |
-          oidc=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=pypi" \
-            | python -c 'import json, sys; print(json.load(sys.stdin)["value"])')
+          # curl arguments in, the response body out on HTTP 200; any other status (000: no response)
+          # prints the error body to the log (stderr: stdout is the captured body) and fails the step.
+          fetch() {
+            local what=$1 response status body
+            shift
+            response=$(curl -sS -w '\n%{http_code}' "$@")
+            status=${response##*$'\n'}
+            body=${response%$'\n'*}
+            if [ "$status" != 200 ]; then
+              echo "::error::$what failed with HTTP $status." >&2
+              BODY="$body" python -c '
+          import json, os
+          body = os.environ["BODY"]
+          try:
+              data = json.loads(body)
+          except ValueError:
+              print(body[:4000])
+          else:
+              if isinstance(data, dict):
+                  data.pop("token", None)
+                  data.pop("value", None)
+              print(json.dumps(data, indent=2))' >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
+          oidc_response=$(fetch "The OIDC token request" \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=pypi")
+          oidc=$(printf '%s' "$oidc_response" | python -c 'import json, sys; print(json.load(sys.stdin)["value"])')
           echo "::add-mask::$oidc"
-          token=$(OIDC="$oidc" python -c 'import json, os; print(json.dumps({"token": os.environ["OIDC"]}))' \
-            | curl -fsS -X POST -H "Content-Type: application/json" --data-binary @- \
-              https://pypi.org/_/oidc/mint-token \
-            | python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+          mint_response=$(OIDC="$oidc" python -c 'import json, os; print(json.dumps({"token": os.environ["OIDC"]}))' \
+            | fetch "The PyPI token exchange" -X POST -H "Content-Type: application/json" --data-binary @- \
+              https://pypi.org/_/oidc/mint-token)
+          token=$(printf '%s' "$mint_response" | python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
           echo "::add-mask::$token"
           TWINE_USERNAME=__token__ TWINE_PASSWORD="$token" \
             python -m twine upload --non-interactive --disable-progress-bar "$RUNNER_TEMP/dist"/*
