@@ -24,4 +24,6 @@ if not settings.configured:
         EMAIL_BACKEND="reatch.django.EmailBackend",
         USE_TZ=True,
     )
-    django.setup()  # the translation machinery (lazy strings) needs the app registry
+    # The translation machinery (lazy strings) needs the app registry. Without Django (the checks
+    # job of CI) pyright does not know django.setup().
+    django.setup()  # pyright: ignore[reportAttributeAccessIssue]
