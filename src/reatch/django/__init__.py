@@ -115,7 +115,7 @@ def _content_bytes(content: Any, filename: str) -> bytes:
     if isinstance(content, bytes | bytearray | memoryview):
         return bytes(content)
     if isinstance(content, EmailMessage):  # a message/rfc822 attachment
-        return content.message().as_bytes()
+        return bytes(content.message().as_bytes())
     if isinstance(content, Message):
         return content.as_bytes()
     raise ValueError(
