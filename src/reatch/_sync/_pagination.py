@@ -10,9 +10,10 @@ A paged list answers `{object: "list", data, has_more, next_cursor, prev_cursor}
 
 from __future__ import annotations
 
+import builtins
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, cast
 
 from reatch._generated.operations import OperationDef
 from reatch._response import RequestOptions, ResponseMeta
@@ -22,21 +23,31 @@ if TYPE_CHECKING:
     from reatch._sync._client import Client
 
 T = TypeVar("T")
+_ENVELOPE = frozenset({"object", "data", "has_more", "next_cursor", "prev_cursor"})
 
 
 class Page(Generic[T]):
-    """One page of a list. `for item in page` walks this page and every later one."""
+    """One page of a list. `for item in page` walks this page and every later one.
 
+    A field of the list envelope this SDK does not know yet (a newer API release) is an attribute
+    too, under its wire name, unless the name is private or taken by the class.
+    """
+
+    object: Literal["list"]
     data: list[T]
     has_more: bool
     next_cursor: str | None
     """Pass back unchanged to get the next (older) page; `None` on the last page."""
     prev_cursor: str | None
 
-    def __init__(self, body: object, call: _Call) -> None:
+    def __init__(self, body: builtins.object, call: _Call) -> None:
         envelope: Mapping[str, object] = (
             cast("Mapping[str, object]", body) if isinstance(body, Mapping) else {}
         )
+        for key, value in envelope.items():
+            if key not in _ENVELOPE and not key.startswith("_") and not hasattr(type(self), key):
+                setattr(self, key, value)
+        self.object = "list"
         data = envelope.get("data")
         self.data = cast("list[T]", data) if isinstance(data, list) else []
         self.has_more = envelope.get("has_more") is True

@@ -154,3 +154,33 @@ def test_unpaged_operation_refused() -> None:
             client_for(pages), OPERATIONS["emails.get"], ("em_1",), None, None
         )
     assert pages.requests == []
+
+
+def test_page_keeps_the_envelope() -> None:
+    # The list envelope as received (docs/11 section 2.1: unknown fields pass through); a field
+    # named like a private or class attribute does not replace it.
+    body: dict[str, object] = {
+        "object": "list",
+        "data": [],
+        "has_more": False,
+        "next_cursor": None,
+        "prev_cursor": None,
+        "total_estimate": 12,
+        "next_page": "not a method",
+        "_call": "not the call",
+    }
+    http = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body))
+    )
+    page = emails_list(Client(KEY, http_client=http))
+    assert page.object == "list"
+    assert getattr(page, "total_estimate") == 12  # noqa: B009
+    assert {k: v for k, v in vars(page).items() if not k.startswith("_")} == {
+        "object": "list",
+        "data": [],
+        "has_more": False,
+        "next_cursor": None,
+        "prev_cursor": None,
+        "total_estimate": 12,
+    }
+    assert page.next_page() is None
