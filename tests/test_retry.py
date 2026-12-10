@@ -2,6 +2,8 @@
 # Copyright (c) 2026 re@ch
 from __future__ import annotations
 
+import math
+
 import httpx
 import pytest
 
@@ -139,3 +141,14 @@ def test_malformed_retry_after_falls_back_to_backoff() -> None:
 def test_non_json_5xx_retried() -> None:
     error = e.error_from_response(502, httpx.Headers(), b"<html>")
     assert decide(0, error, random=lambda: 1.0) == RetryDecision(True, 0.5)
+
+
+def test_oversized_retry_after_not_waited_for() -> None:
+    """A Retry-After too long to convert is over the 60 s ceiling: no wait."""
+    huge = "9" * 5000
+    error = err(429, "rate_limited", huge)
+    assert decide(0, error) == RetryDecision(False, 0.0)
+    assert isinstance(error, e.RateLimitError)
+    assert error.retry_after == math.inf
+    d = decide(0, err(503, None, huge), random=lambda: 1.0, now=NOW)
+    assert d == RetryDecision(True, 0.5)

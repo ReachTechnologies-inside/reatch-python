@@ -32,6 +32,7 @@ from django.core.mail import (
 )
 from django.test import RequestFactory
 from django.test.utils import override_settings
+from django.utils.translation import gettext_lazy
 
 import django
 import reatch
@@ -294,7 +295,7 @@ def test_attachment_part_disposition(api: Api, backend: Callable[..., EmailBacke
 
 @PARTS
 @LEGACY
-def test_part_without_filename_refused(
+def test_part_without_filename_or_content_id_refused(
     api: Api, backend: Callable[..., EmailBackend], kind: str
 ) -> None:
     mail = message()
@@ -302,6 +303,56 @@ def test_part_without_filename_refused(
     with pytest.raises(ValueError, match=r"filename"):
         backend().send_messages([mail])
     assert api.requests == []
+
+
+def inline_image(kind: str, data: bytes, subtype: str, cid: str) -> Message:
+    """An inline image with a Content-ID and no filename, as Django's documentation builds it."""
+    if kind == "mimepart":
+        if django.VERSION < (6, 0):  # pyright: ignore[reportAttributeAccessIssue]
+            pytest.skip("MIMEPart attachments need Django 6.0")
+        part = MIMEPart()
+        part.set_content(data, maintype="image", subtype=subtype, disposition="inline", cid=cid)
+        return part
+    image = MIMEImage(data, subtype)
+    image.add_header("Content-ID", cid)
+    return image
+
+
+@PARTS
+@LEGACY
+def test_inline_image_without_filename_named_after_content_id(
+    api: Api, backend: Callable[..., EmailBackend], kind: str
+) -> None:
+    mail = EmailMultiAlternatives("Hi", "plain", "a@acme.eu", ["b@example.de"])
+    mail.attach_alternative('<img src="cid:logo@acme.eu">', "text/html")
+    mail.attach(inline_image(kind, PNG, "png", "<logo@acme.eu>"))
+    assert backend().send_messages([mail]) == 1
+    (attachment,) = api.body["attachments"]
+    assert attachment == {
+        "filename": "logo@acme.eu.png",
+        "content": base64.b64encode(PNG).decode(),
+        "content_type": "image/png",
+        "content_id": "logo@acme.eu",
+        "disposition": "inline",
+    }
+
+
+@PARTS
+@LEGACY
+def test_filename_from_content_id_follows_the_api_rules(
+    api: Api, backend: Callable[..., EmailBackend], kind: str
+) -> None:
+    cid = "<a/b\\c:d\u202ee\u200bf\ufeffg" + "x" * 300 + ">"
+    mail = message()
+    mail.attach(inline_image(kind, PNG, "png", cid))
+    mail.attach(inline_image(kind, b"raw", "x-unknown-kind", "<blob>"))
+    backend().send_messages([mail])
+    image, blob = api.body["attachments"]
+    assert image["filename"].startswith("a_b_c_d_e_f_gxxx")
+    assert image["filename"].endswith(".png")
+    assert len(image["filename"]) == 255
+    assert image["content_id"] == cid[1:-1]
+    assert blob["filename"] == "blob.bin"
 
 
 def test_tuple_without_filename_refused(api: Api, backend: Callable[..., EmailBackend]) -> None:
@@ -330,6 +381,50 @@ def test_two_html_alternatives_refused(api: Api, backend: Callable[..., EmailBac
     with pytest.raises(ValueError, match=r"text/html"):
         backend().send_messages([mail])
     assert api.requests == []
+
+
+def lazy(text: str) -> Any:
+    """A lazy translation string, typed `Any`: Django annotates these parameters as `str`."""
+    return gettext_lazy(text)
+
+
+def test_lazy_strings(api: Api, backend: Callable[..., EmailBackend]) -> None:
+    mail = EmailMultiAlternatives(
+        lazy("Hi"),
+        lazy("Hello"),
+        lazy("Acme <a@acme.eu>"),
+        [lazy("b@example.de")],
+        cc=[lazy("c@example.de")],
+        reply_to=[lazy("r@acme.eu")],
+        headers={"X-Campaign": lazy("spring")},
+    )
+    mail.attach_alternative(lazy("<p>Hello</p>"), "text/html")
+    mail.attach(lazy("notes.txt"), b"n", "text/plain")
+    assert backend().send_messages([mail]) == 1
+    assert api.body == {
+        "from": "Acme <a@acme.eu>",
+        "to": ["b@example.de"],
+        "cc": ["c@example.de"],
+        "reply_to": ["r@acme.eu"],
+        "subject": "Hi",
+        "text": "Hello",
+        "html": "<p>Hello</p>",
+        "headers": {"X-Campaign": "spring"},
+        "attachments": [{"filename": "notes.txt", "content": "bg==", "content_type": "text/plain"}],
+    }
+
+
+@pytest.mark.parametrize("fail_silently", [False, True])
+def test_lazy_subject_and_body_in_a_batch(
+    api: Api, backend: Callable[..., EmailBackend], fail_silently: bool
+) -> None:
+    translated = message(subject=lazy("Hi"), body=lazy("Hello"))
+    other = message(subject="Other")
+    sent = backend(fail_silently=fail_silently).send_messages([translated, other])
+    assert sent == 2
+    first, second = api.bodies()
+    assert (first["subject"], first["text"]) == ("Hi", "Hello")
+    assert second["subject"] == "Other"
 
 
 def test_tags_and_idempotency_key(api: Api, backend: Callable[..., EmailBackend]) -> None:

@@ -18,6 +18,9 @@ from typing import Any, Literal, cast
 import httpx
 
 _DELAY_SECONDS = re.compile(r"[0-9]+", re.ASCII)
+# More significant digits than this (about 31 million years) is read as infinity: bounded before
+# int(), which refuses over 4300 digits, and float(), which overflows past 308.
+_MAX_DELAY_DIGITS = 15
 
 
 class ReatchError(Exception):
@@ -88,7 +91,10 @@ class ConflictError(ReatchError):
 
 
 class RateLimitError(ReatchError):
-    """`rate_limit_error`. `retry_after` is the `Retry-After` header in seconds, or `None`."""
+    """`rate_limit_error`. `retry_after` is the `Retry-After` header in seconds, or `None`.
+
+    A header too long to convert gives `math.inf`.
+    """
 
     retry_after: float | None
 
@@ -170,10 +176,16 @@ class APIConnectionError(ReatchError):
 
 
 class APITimeoutError(ReatchError):
-    """The last attempt took longer than the per-attempt timeout."""
+    """The last attempt took longer than the per-attempt timeout.
 
-    def __init__(self, timeout: float, *, cause: BaseException | None = None) -> None:
-        super().__init__(f"Request timed out after {timeout:g} seconds.")
+    Built from the timeout in seconds, or from a ready message: `pickle`, `copy` and task queues
+    rebuild an error as `cls(*error.args)`, which passes the message.
+    """
+
+    def __init__(self, timeout: float | str, *, cause: BaseException | None = None) -> None:
+        super().__init__(
+            timeout if isinstance(timeout, str) else f"Request timed out after {timeout:g} seconds."
+        )
         if cause is not None:
             self.__cause__ = cause
 
@@ -202,19 +214,21 @@ def parse_retry_after(value: str | None, now: float) -> float | None:
     """Parse a `Retry-After` header: delay-seconds or an HTTP date (RFC 9110 section 10.2.3).
 
     `now` is the current time in epoch seconds. Returns seconds (an HTTP date is rounded up to
-    whole seconds from `now`), never negative, or `None` when missing or malformed.
+    whole seconds from `now`), never negative, or `None` when missing or malformed. Delay-seconds
+    too long to convert are `math.inf`: over every ceiling, so never waited for.
     """
     if value is None:
         return None
     text = value.strip()
     if _DELAY_SECONDS.fullmatch(text):
-        return float(int(text))
+        digits = text.lstrip("0")
+        return math.inf if len(digits) > _MAX_DELAY_DIGITS else float(int(digits or "0"))
     if not re.search(r"[a-z]", text, re.IGNORECASE):
         return None  # "-3", "1.5": neither delay-seconds nor a date
     try:
         when = parsedate_to_datetime(text)
-    except (TypeError, ValueError, IndexError):
-        return None
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None  # OverflowError: a year or an hour too large for a datetime
     if when.tzinfo is None:
         return None
     return float(max(0, math.ceil(when.timestamp() - now)))

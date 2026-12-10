@@ -16,9 +16,12 @@ pytest.importorskip("django")
 
 from django.conf import settings
 
+import django
+
 if not settings.configured:
     settings.configure(
         DEFAULT_FROM_EMAIL="noreply@acme.eu",
         EMAIL_BACKEND="reatch.django.EmailBackend",
         USE_TZ=True,
     )
+    django.setup()  # the translation machinery (lazy strings) needs the app registry

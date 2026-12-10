@@ -214,7 +214,7 @@ A failed attempt is retried up to `max_retries` times (default 2) with exponenti
 
 - When a retried response carries a `Retry-After` of 60 seconds or less (in seconds or as an HTTP date), the library waits that long instead of the backoff.
 - The 60-second ceiling matters for `send_rate_restricted`: a sending-tier limit often frees up only minutes or hours later, and waiting that long would hang your own request. You get the typed error and decide (queue the email, show a message).
-- `max_retries` and `timeout` can also be set per call, in `options`. A call takes at most `(max_retries + 1) × timeout` plus the waits between attempts.
+- `max_retries` and `timeout` can also be set per call, in `options`. With `AsyncClient` a call takes at most `(max_retries + 1) × timeout` plus the waits between attempts: each attempt is cut at `timeout`. With `Client` that bound is approximate, as a blocking call cannot be cut from outside: waiting for a pooled connection, connecting, every write and every read are each limited to `timeout`, and once the response headers are in, the attempt fails as soon as `timeout` has passed since it started. An attempt that stalls at several steps can therefore last a few times `timeout`, and a server that sends its response headers byte by byte can hold it longer.
 
 ## Idempotency
 
@@ -402,9 +402,9 @@ send_mail(
 )
 ```
 
-- Each message is one `emails.send` call. The subject, body, `from_email`, `to`, `cc`, `bcc`, `reply_to`, `extra_headers` (a `From` or `Reply-To` header overrides the attribute), a `text/html` alternative (or a body with `content_subtype = "html"`) and the attachments (file tuples and MIME parts, sent base64; inline parts keep their `Content-ID`) are all sent.
+- Each message is one `emails.send` call. The subject, body, `from_email`, `to`, `cc`, `bcc`, `reply_to`, `extra_headers` (a `From` or `Reply-To` header overrides the attribute), a `text/html` alternative (or a body with `content_subtype = "html"`) and the attachments (file tuples and MIME parts, sent base64; inline parts keep their `Content-ID`, and a part with a `Content-ID` but no filename is named after it, e.g. `logo@acme.eu.png`) are all sent. Lazy translation strings (`gettext_lazy`) are accepted wherever Django accepts them.
 - Optional attributes of a message: `message.tags = {"category": "invoice"}` (a dict of strings) and `message.idempotency_key = "invoice-1042"` (a string).
-- Nothing is dropped silently. A message the API cannot carry raises `ValueError`: an alternative other than `text/html` or a second HTML body, a body of another content subtype, no `to` recipient (a `cc`- or `bcc`-only message), `To` or `Cc` in `extra_headers`, an attachment without a filename or with another disposition than `inline` or `attachment`, invalid `tags` or `idempotency_key`. An API failure raises the typed error of [Errors](#errors).
+- Nothing is dropped silently. A message the API cannot carry raises `ValueError`: an alternative other than `text/html` or a second HTML body, a body of another content subtype, no `to` recipient (a `cc`- or `bcc`-only message), `To` or `Cc` in `extra_headers`, an attachment with neither a filename nor a `Content-ID`, or with another disposition than `inline` or `attachment`, invalid `tags` or `idempotency_key`. An API failure raises the typed error of [Errors](#errors).
 - `send_messages` returns the number of messages the API accepted. With `fail_silently=True` those errors are swallowed and the failed messages are not counted.
 - `get_connection("reatch.django.EmailBackend", api_key=..., client=...)` takes a key or a ready `reatch.Client`; a client you pass is never closed by the backend.
 

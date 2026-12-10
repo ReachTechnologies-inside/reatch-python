@@ -2,10 +2,14 @@
 # Copyright (c) 2026 re@ch
 """One HTTP attempt for the sync client (hand-written; twin of `reatch._async._transport`).
 
-httpx bounds each blocking step (connect, write, every read) by `timeout`; the attempt deadline
-(`time.monotonic()`) is checked once the headers are in and after every body chunk, so a body
-that trickles in byte by byte still fails the attempt. A single stalled read is cut by httpx's
-read timeout, so an attempt ends at most one `timeout` after its deadline.
+A blocking call cannot be cut from outside, so the bound is softer than the async twin's single
+`asyncio.timeout`. httpx bounds each blocking step (pool wait, connect, every write, every read)
+by `timeout`; the attempt deadline (`time.monotonic()`) is checked once the headers are in and
+after every body chunk, so a body that trickles in byte by byte still fails the attempt, at most
+one `timeout` after the deadline (a stalled read is cut by httpx's read timeout). Before the
+headers are in there is no overall bound: pool wait, connect, the writes and the header reads can
+each take up to `timeout`, and a server that sends its headers byte by byte can hold the attempt
+longer still.
 """
 
 from __future__ import annotations

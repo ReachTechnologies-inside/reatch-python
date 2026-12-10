@@ -2,7 +2,10 @@
 # Copyright (c) 2026 re@ch
 from __future__ import annotations
 
+import copy
 import json
+import math
+import pickle
 
 import httpx
 import pytest
@@ -183,3 +186,96 @@ def test_key_not_in_repr() -> None:
     )
     assert key not in str(err)
     assert key not in repr(err)
+
+
+def _api_error(cls: type[e.ReatchError], **extra: object) -> e.ReatchError:
+    return cls(
+        "m",
+        status=429,
+        type="rate_limit_error",
+        code="send_rate_restricted" if cls is e.SendRateRestrictedError else "rate_limited",
+        param="to",
+        details={"tier": "new", "window": "hour", "limit": 50},
+        request_id="req_1",
+        docs_url="https://docs.example/x",
+        headers=httpx.Headers({"Retry-After": "12"}),
+        **extra,
+    )
+
+
+ROUND_TRIPS: list[e.ReatchError] = [
+    *(
+        _api_error(cls)
+        for cls in (
+            e.ReatchError,
+            e.InvalidRequestError,
+            e.AuthenticationError,
+            e.PermissionDeniedError,
+            e.NotFoundError,
+            e.ConflictError,
+            e.APIError,
+            e.WebhookVerificationError,
+            e.ConfigurationError,
+        )
+    ),
+    _api_error(e.RateLimitError, retry_after=12.0),
+    _api_error(e.SendRateRestrictedError, retry_after=12.0),
+    e.QuotaExceededError("m", status=429, code="daily_quota_exceeded", headers=httpx.Headers()),
+    e.APIConnectionError(cause=OSError("refused")),
+    e.APIConnectionError("Reset."),
+    e.APITimeoutError(2.5, cause=TimeoutError()),
+]
+
+
+def _state(error: e.ReatchError) -> tuple[object, ...]:
+    attributes = {
+        name: (list(value.multi_items()) if isinstance(value, httpx.Headers) else value)
+        for name, value in vars(error).items()
+        if not name.startswith("__")
+    }
+    return (type(error), error.args, str(error), attributes)
+
+
+@pytest.mark.parametrize("error", ROUND_TRIPS, ids=lambda error: type(error).__name__)
+def test_errors_round_trip(error: e.ReatchError) -> None:
+    """pickle (process pools, task queues) and copy rebuild every error with its attributes."""
+    for copied in (pickle.loads(pickle.dumps(error)), copy.copy(error), copy.deepcopy(error)):
+        assert _state(copied) == _state(error)
+    if isinstance(error, e.SendRateRestrictedError):
+        assert (error.tier, error.window, error.limit) == ("new", "hour", 50)
+
+
+@pytest.mark.parametrize("error", ROUND_TRIPS, ids=lambda error: type(error).__name__)
+def test_errors_rebuilt_from_args(error: e.ReatchError) -> None:
+    """A JSON result backend rebuilds an exception as `cls(*args)`: same class and message."""
+    rebuilt = type(error)(*error.args)
+    assert type(rebuilt) is type(error)
+    assert (rebuilt.message, str(rebuilt), rebuilt.args) == (error.message, str(error), error.args)
+
+
+@pytest.mark.parametrize("digits", [16, 400, 5000, 100_000])
+def test_parse_retry_after_oversized_is_infinite(digits: int) -> None:
+    """More digits than any real wait: over every ceiling, never an OverflowError/ValueError."""
+    assert e.parse_retry_after("9" * digits, 0.0) == math.inf
+    assert e.parse_retry_after("0" * 5000 + "7", 0.0) == 7.0
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Wed, 21 Oct 99999999999999999999 07:28:00 GMT",
+        "Wed, 21 Oct 2015 99999999999999999999:28:00 GMT",
+    ],
+)
+def test_parse_retry_after_out_of_range_date_is_malformed(value: str) -> None:
+    assert e.parse_retry_after(value, 0.0) is None
+
+
+def test_oversized_retry_after_on_rate_limit_error() -> None:
+    err = build(
+        429,
+        {"Retry-After": "9" * 5000},
+        body(type="rate_limit_error", code="rate_limited", message="m"),
+    )
+    assert type(err) is e.RateLimitError
+    assert err.retry_after == math.inf

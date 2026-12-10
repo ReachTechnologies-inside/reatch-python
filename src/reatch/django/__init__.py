@@ -4,7 +4,9 @@
 
 The key is read from `settings.REATCH_API_KEY`, else the `REATCH_API_KEY` variable; the base URL
 from `settings.REATCH_BASE_URL`, else `REATCH_BASE_URL`. Each message becomes one `emails.send`.
-Nothing is dropped silently: a feature the API cannot carry raises a `ValueError`.
+Nothing is dropped silently: a feature the API cannot carry raises a `ValueError`. Lazy
+translation strings are accepted wherever Django accepts them (subject, body, addresses, headers).
+An inline MIME part with a Content-ID but no filename is named after its Content-ID.
 
 Optional attributes of a message: `tags` (a dict of strings) and `idempotency_key` (a string).
 """
@@ -30,6 +32,7 @@ from __future__ import annotations
 
 import base64
 import mimetypes
+import re
 from collections.abc import Iterable
 from email.message import Message
 from types import TracebackType
@@ -45,6 +48,12 @@ from reatch.types import AttachmentInput, EmailsSendParams
 __all__ = ["EmailBackend"]
 
 _OCTET_STREAM = "application/octet-stream"
+# What the API refuses in a filename: slashes, colons, C0/C1 controls, bidirectional controls and
+# zero-width or invisible characters. It also allows at most 255 UTF-16 code units.
+_BAD_FILENAME_CHAR = re.compile(
+    r"[/\\:\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]"
+)
+_MAX_FILENAME = 255
 
 
 def _addresses(name: str, value: Iterable[str]) -> dict[str, list[str]]:
@@ -76,7 +85,7 @@ def _bodies(message: Any) -> dict[str, str]:
         raise ValueError(f"A body of content subtype {subtype!r} cannot be sent.")
     fields: dict[str, str] = {}
     if message.body:
-        fields["html" if subtype == "html" else "text"] = message.body
+        fields["html" if subtype == "html" else "text"] = str(message.body)
     for content, mimetype in getattr(message, "alternatives", None) or []:
         kind = str(mimetype).split(";")[0].strip().lower()
         if kind != "text/html":
@@ -124,13 +133,29 @@ def _content_bytes(content: Any, filename: str) -> bytes:
     )
 
 
+def _filename_from_content_id(content_id: str, content_type: str) -> str:
+    """A filename the API accepts for an inline part that has none: its Content-ID, the characters
+    the API refuses replaced by `_`, plus the extension of its content type."""
+    extension = mimetypes.guess_extension(content_type) or ".bin"
+    stem = _BAD_FILENAME_CHAR.sub("_", content_id)
+    room = _MAX_FILENAME - len(extension)
+    while len(stem.encode("utf-16-le")) // 2 > room:
+        stem = stem[:-1]
+    return stem + extension
+
+
 def _attachment(item: Any) -> AttachmentInput:
     if isinstance(item, Message):  # MIMEBase (Django 5.2), MIMEPart (Django 6.0)
-        filename = item.get_filename()
-        if not filename:
-            raise ValueError("A MIME attachment needs a filename (Content-Disposition).")
-        attachment = _encode(_part_content(item), filename, item.get_content_type())
         content_id = str(item.get("Content-ID", "")).strip().removeprefix("<").removesuffix(">")
+        content_type = item.get_content_type()
+        filename = item.get_filename() or (
+            _filename_from_content_id(content_id, content_type) if content_id else None
+        )
+        if not filename:
+            raise ValueError(
+                "A MIME attachment needs a filename (Content-Disposition) or a Content-ID."
+            )
+        attachment = _encode(_part_content(item), filename, content_type)
         disposition = item.get_content_disposition() or ("inline" if content_id else None)
         if content_id:
             attachment["content_id"] = content_id
@@ -143,12 +168,13 @@ def _attachment(item: Any) -> AttachmentInput:
                 f"The attachment {filename!r} has the unsupported disposition {disposition!r}."
             )
         return attachment
-    filename, content, mimetype = item  # a (filename, content, mimetype) tuple or EmailAttachment
-    if not filename:
+    name, content, mimetype = item  # a (filename, content, mimetype) tuple or EmailAttachment
+    if not name:
         raise ValueError("An attachment needs a filename.")
-    data = _content_bytes(content, str(filename))
+    filename = str(name)
+    data = _content_bytes(content, filename)
     guessed = mimetype or mimetypes.guess_type(filename)[0] or _OCTET_STREAM
-    return _encode(data, str(filename), str(guessed))
+    return _encode(data, filename, str(guessed))
 
 
 def _build(message: Any) -> tuple[EmailsSendParams, RequestOptions | None]:
@@ -157,9 +183,9 @@ def _build(message: Any) -> tuple[EmailsSendParams, RequestOptions | None]:
     if not message.to:
         raise ValueError("The message has no to recipient: the API needs at least one.")
     params: dict[str, Any] = {
-        "from": overrides.get("from", message.from_email),
+        "from": overrides.get("from", str(message.from_email)),
         "to": [str(address) for address in message.to],
-        "subject": message.subject,
+        "subject": str(message.subject),
         **_addresses("cc", message.cc),
         **_addresses("bcc", message.bcc),
         **_bodies(message),
