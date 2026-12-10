@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 re@ch
-"""Per-call request options and response metadata."""
+"""Per-call request options, response metadata, and the raw response of one attempt."""
 
 from __future__ import annotations
 
@@ -26,3 +26,12 @@ class ResponseMeta:
     request_id: str | None
     idempotent_replayed: bool
     headers: httpx.Headers
+
+
+@dataclass(frozen=True)
+class RawResponse:
+    """One HTTP response read in full, as a transport returns it (internal)."""
+
+    status: int
+    headers: httpx.Headers
+    body: bytes

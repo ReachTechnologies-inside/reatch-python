@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal, cast
+from typing import Literal
 from urllib.parse import urlsplit
 
 from reatch._errors import ConfigurationError
@@ -80,21 +80,33 @@ def resolve_config(
     env_url = _present(env.get("REATCH_BASE_URL"))
     base = option_url or env_url or DEFAULT_BASE_URL
     source = "base_url" if option_url else "REATCH_BASE_URL" if env_url else "The base URL"
-    # Validated as `object`: callers of an untyped script may pass anything.
-    t = cast(object, timeout)
-    r = cast(object, max_retries)
-    if isinstance(t, bool) or not isinstance(t, int | float) or not math.isfinite(t) or t <= 0:
-        raise ConfigurationError(f"timeout must be a positive number of seconds, got {timeout!r}.")
-    if isinstance(r, bool) or not isinstance(r, int) or r < 0:
-        raise ConfigurationError(
-            f"max_retries must be an integer of at least 0, got {max_retries!r}."
-        )
     return Config(
         api_key=_present(api_key) or _present(env.get("REATCH_API_KEY")),
         base_url=api_root(base, source),
-        timeout=float(timeout),
-        max_retries=max_retries,
+        timeout=check_timeout(timeout),
+        max_retries=check_max_retries(max_retries),
     )
+
+
+# Validated as `object`: callers of an untyped script may pass anything. Used for the client
+# arguments and for the per-call `options`.
+def check_timeout(value: object) -> float:
+    """A positive, finite number of seconds as a float, or a `ConfigurationError`."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise ConfigurationError(f"timeout must be a positive number of seconds, got {value!r}.")
+    return float(value)
+
+
+def check_max_retries(value: object) -> int:
+    """An integer of at least 0, or a `ConfigurationError`."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ConfigurationError(f"max_retries must be an integer of at least 0, got {value!r}.")
+    return value
 
 
 def require_key(config: Config) -> str:
