@@ -10,6 +10,14 @@ from typing import Literal, Self
 
 import httpx
 
+from reatch._async.resources.api_keys import AsyncApiKeysResource
+from reatch._async.resources.batch import AsyncBatchResource
+from reatch._async.resources.domains import AsyncDomainsResource
+from reatch._async.resources.emails import AsyncEmailsResource
+from reatch._async.resources.privacy import AsyncPrivacyResource
+from reatch._async.resources.suppressions import AsyncSuppressionsResource
+from reatch._async.resources.usage import AsyncUsageResource
+from reatch._async.resources.webhooks import AsyncWebhooksResource
 from reatch._config import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, resolve_config
 
 
@@ -39,6 +47,14 @@ class AsyncClient:
         self._config = resolve_config(api_key, base_url, timeout, max_retries, os.environ)
         self._owns_http = http_client is None
         self._http = http_client if http_client is not None else httpx.AsyncClient()
+        self.api_keys = AsyncApiKeysResource(self)
+        self.batch = AsyncBatchResource(self)
+        self.domains = AsyncDomainsResource(self)
+        self.emails = AsyncEmailsResource(self)
+        self.privacy = AsyncPrivacyResource(self)
+        self.suppressions = AsyncSuppressionsResource(self)
+        self.usage = AsyncUsageResource(self)
+        self.webhooks = AsyncWebhooksResource(self)
 
     @property
     def mode(self) -> Literal["live", "test"] | None:

@@ -44,6 +44,7 @@ extend-exclude = [
   "src/reatch/_sync/_client.py",
   "src/reatch/_sync/_core.py",
   "src/reatch/_sync/resources",
+  "tests/_sync/test_resources.py",
   "tests/_sync/__init__.py",
   "tests/_sync/test_core.py",
   "tests/_sync/test_pagination.py",

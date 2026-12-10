@@ -11,6 +11,14 @@ from typing import Literal, Self
 
 import httpx
 
+from reatch._sync.resources.api_keys import ApiKeysResource
+from reatch._sync.resources.batch import BatchResource
+from reatch._sync.resources.domains import DomainsResource
+from reatch._sync.resources.emails import EmailsResource
+from reatch._sync.resources.privacy import PrivacyResource
+from reatch._sync.resources.suppressions import SuppressionsResource
+from reatch._sync.resources.usage import UsageResource
+from reatch._sync.resources.webhooks import WebhooksResource
 from reatch._config import DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT, resolve_config
 
 
@@ -40,6 +48,14 @@ class Client:
         self._config = resolve_config(api_key, base_url, timeout, max_retries, os.environ)
         self._owns_http = http_client is None
         self._http = http_client if http_client is not None else httpx.Client()
+        self.api_keys = ApiKeysResource(self)
+        self.batch = BatchResource(self)
+        self.domains = DomainsResource(self)
+        self.emails = EmailsResource(self)
+        self.privacy = PrivacyResource(self)
+        self.suppressions = SuppressionsResource(self)
+        self.usage = UsageResource(self)
+        self.webhooks = WebhooksResource(self)
 
     @property
     def mode(self) -> Literal["live", "test"] | None:
