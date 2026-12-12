@@ -5,9 +5,11 @@ and `reatch.base_url`, rebuilt when they change."""
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 
 import httpx
 import pytest
@@ -142,4 +144,7 @@ def test_import_does_not_import_django() -> None:
 def test_public_exports() -> None:
     for name in reatch.__all__:
         assert hasattr(reatch, name), name
-    assert reatch.__version__ == "0.1.0"
+    # The release pull request bumps both together.
+    manifest_file = Path(__file__).parent.parent / ".release-please-manifest.json"
+    manifest = json.loads(manifest_file.read_text())
+    assert reatch.__version__ == manifest["."]
