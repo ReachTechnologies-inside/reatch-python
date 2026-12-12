@@ -44,6 +44,7 @@ from reatch._sync.resources.suppressions import SuppressionsResource
 from reatch._sync.resources.usage import UsageResource
 from reatch._sync.resources.webhooks import WebhooksResource
 from reatch._version import __version__
+from reatch._webhooks import known_event
 
 api_key: str | None = None
 """The API key of the module-level style (else `REATCH_API_KEY`); read at each call."""
@@ -91,4 +92,5 @@ __all__ = [
     "__version__",
     "api_key",
     "base_url",
+    "known_event",
 ]

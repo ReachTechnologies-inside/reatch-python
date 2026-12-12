@@ -20,7 +20,8 @@ import json
 import re
 import time
 from collections.abc import Mapping
-from typing import Protocol, cast
+from functools import cache
+from typing import Protocol, cast, get_args, get_type_hints
 
 from reatch._convert import from_wire
 from reatch._errors import WebhookVerificationError
@@ -44,6 +45,28 @@ class SupportsGet(Protocol):
     and `httpx.Headers`."""
 
     def get(self, key: str, default: None = None) -> str | None: ...
+
+
+@cache
+def _known_types() -> frozenset[str]:
+    """The `type` values of the event classes of this SDK version."""
+    return frozenset(
+        value
+        for member in get_args(WebhookEvent)
+        for value in get_args(cast("object", get_type_hints(member)["type"]))
+        if isinstance(value, str)
+    )
+
+
+def known_event(event: WebhookEvent | UnknownWebhookEvent) -> WebhookEvent | None:
+    """The event itself if this SDK version knows its `type`, else None (an `UnknownWebhookEvent`).
+
+    Narrows under mypy and pyright alike: after `known = known_event(event)` and
+    `if known is not None`, `known["type"]` narrows `known["data"]` to the data of that event type.
+    """
+    if event["type"] not in _known_types():
+        return None
+    return cast("WebhookEvent", event)
 
 
 def _now() -> float:

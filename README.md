@@ -324,10 +324,8 @@ Any framework: hand over the raw body and the headers.
 ```python
 import os
 from collections.abc import Mapping
-from typing import cast
 
 import reatch
-from reatch.types import WebhookEventEmailBounced, WebhookEventEmailDelivered
 
 
 def handle_webhook(body: bytes, headers: Mapping[str, str]) -> int:
@@ -339,16 +337,15 @@ def handle_webhook(body: bytes, headers: Mapping[str, str]) -> int:
     except reatch.WebhookVerificationError:
         return 400
 
-    if event["type"] == "email.bounced":
-        bounced = cast("WebhookEventEmailBounced", event)  # a checker cannot narrow on the type
-        print(bounced["data"]["recipient"], bounced["data"]["bounce"]["type"])
-    elif event["type"] == "email.delivered":
-        delivered = cast("WebhookEventEmailDelivered", event)
-        print(delivered["data"]["email_id"])
-    else:
-        # Keep a default branch: an event type newer than this version of the library is
-        # returned (shaped as reatch.types.UnknownWebhookEvent), not refused.
+    known = reatch.known_event(event)
+    if known is None:
+        # An event type newer than this version of the library is returned (shaped as
+        # reatch.types.UnknownWebhookEvent), not refused.
         print("unhandled event", event["type"])
+    elif known["type"] == "email.bounced":
+        print(known["data"]["recipient"], known["data"]["bounce"]["type"])  # typed for this event
+    elif known["type"] == "email.delivered":
+        print(known["data"]["email_id"])
     return 204
 ```
 
@@ -375,12 +372,13 @@ def reatch_webhook(request: HttpRequest) -> HttpResponse:
         )
     except reatch.WebhookVerificationError:
         return HttpResponse("invalid signature", status=400)
-    if event["type"] == "email.complained":
-        print(event["data"].get("recipient"))
+    known = reatch.known_event(event)
+    if known is not None and known["type"] == "email.complained":
+        print(known["data"]["recipient"])
     return HttpResponse(status=204)
 ```
 
-The return type is `WebhookEvent | UnknownWebhookEvent`: the union of the event types this version knows, plus `UnknownWebhookEvent` (`id`, `type`, `created_at` and `data` as the plain dict that was sent) for an event type a newer API sends. Such an event still verifies and is returned, never refused; the payload is not validated against a schema, and fields the library does not know are kept. Because `UnknownWebhookEvent.type` is a plain `str`, a type checker does not narrow the union on `event["type"]`: `cast` to the event class you handle (as above), or read `event["data"]` as a dict. At run time `event["type"]` is exactly what was sent.
+The return type is `WebhookEvent | UnknownWebhookEvent`: the union of the event types this version knows, plus `UnknownWebhookEvent` (`id`, `type`, `created_at` and `data` as the plain dict that was sent) for an event type a newer API sends. Such an event still verifies and is returned, never refused; the payload is not validated against a schema, and fields the library does not know are kept. Because `UnknownWebhookEvent.type` is a plain `str`, a type checker cannot narrow the union on `event["type"]` alone. `reatch.known_event(event)` returns the event when this version knows its type and `None` otherwise, and narrows under mypy and pyright (as above); an unknown event is simply `known_event(event) is None`. At run time `event["type"]` is exactly what was sent.
 
 `REATCH_WEBHOOK_SECRET` is your own variable; the library does not read it.
 
