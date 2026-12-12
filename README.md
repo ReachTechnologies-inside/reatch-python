@@ -7,7 +7,7 @@ import reatch
 
 client = reatch.Client()  # reads REATCH_API_KEY
 client.emails.send(
-    {"from": "Lena <lena@acme.eu>", "to": "jonas@example.de", "subject": "Hi", "html": "<p>Hi</p>"}
+    {"from": "Lena <lena@acme.example>", "to": "jonas@example.de", "subject": "Hi", "html": "<p>Hi</p>"}
 )
 ```
 
@@ -70,7 +70,7 @@ import reatch
 reatch.api_key = "rch_live_…"  # optional: REATCH_API_KEY is read otherwise
 sent = reatch.Emails.send(
     {
-        "from": "Lena <lena@acme.eu>",
+        "from": "Lena <lena@acme.example>",
         "to": "jonas@example.de",
         "subject": "Your invoice",
         "html": "<p>Order 1042</p>",
@@ -81,7 +81,7 @@ print(sent["id"], sent["status"])
 
 # 2. A client: several keys in one process, or settings of your own. `with` closes its connections.
 with reatch.Client("rch_live_…", timeout=10.0, max_retries=3) as client:
-    domain = client.domains.create({"name": "mail.acme.eu"})
+    domain = client.domains.create({"name": "mail.acme.example"})
     client.domains.verify(domain["id"])
 
 
@@ -112,7 +112,7 @@ client = reatch.Client()
 
 sent = client.emails.send(
     {
-        "from": "Lena <lena@acme.eu>",
+        "from": "Lena <lena@acme.example>",
         "to": ["jonas@example.de"],
         "subject": "Your invoice",
         "html": "<p>Thanks for your order.</p>",
@@ -128,13 +128,13 @@ batch = client.batch.send(
     {
         "emails": [
             {
-                "from": "Lena <lena@acme.eu>",
+                "from": "Lena <lena@acme.example>",
                 "to": "jonas@example.de",
                 "subject": "Your invoice",
                 "html": "<p>Order 1042</p>",
             },
             {
-                "from": "Lena <lena@acme.eu>",
+                "from": "Lena <lena@acme.example>",
                 "to": "mia@example.at",
                 "subject": "Your invoice",
                 "html": "<p>Order 1043</p>",
@@ -178,7 +178,7 @@ import reatch
 from reatch.types import EmailsSendParams
 
 email: EmailsSendParams = {
-    "from": "Lena <lena@acme.eu>",
+    "from": "Lena <lena@acme.example>",
     "to": "jonas@example.de",
     "subject": "Your invoice",
     "html": "<p>Order 1042</p>",
@@ -235,7 +235,7 @@ client = reatch.Client()
 
 data, meta = client.emails.with_response.send(
     {
-        "from": "Lena <lena@acme.eu>",
+        "from": "Lena <lena@acme.example>",
         "to": "jonas@example.de",
         "subject": "Your invoice",
         "html": "<p>Order 1042</p>",
@@ -400,13 +400,13 @@ from django.core.mail import send_mail
 send_mail(
     "Your invoice",
     "Thanks for your order.",
-    "Lena <lena@acme.eu>",
+    "Lena <lena@acme.example>",
     ["jonas@example.de"],
     html_message="<p>Thanks for your order.</p>",
 )
 ```
 
-- Each message is one `emails.send` call. The subject, body, `from_email`, `to`, `cc`, `bcc`, `reply_to`, `extra_headers` (a `From` or `Reply-To` header overrides the attribute), a `text/html` alternative (or a body with `content_subtype = "html"`) and the attachments (file tuples and MIME parts, sent base64; inline parts keep their `Content-ID`, and a part with a `Content-ID` but no filename is named after it, e.g. `logo@acme.eu.png`) are all sent. Lazy translation strings (`gettext_lazy`) are accepted wherever Django accepts them.
+- Each message is one `emails.send` call. The subject, body, `from_email`, `to`, `cc`, `bcc`, `reply_to`, `extra_headers` (a `From` or `Reply-To` header overrides the attribute), a `text/html` alternative (or a body with `content_subtype = "html"`) and the attachments (file tuples and MIME parts, sent base64; inline parts keep their `Content-ID`, and a part with a `Content-ID` but no filename is named after it, e.g. `logo@acme.example.png`) are all sent. Lazy translation strings (`gettext_lazy`) are accepted wherever Django accepts them.
 - Optional attributes of a message: `message.tags = {"category": "invoice"}` (a dict of strings) and `message.idempotency_key = "invoice-1042"` (a string).
 - Nothing is dropped silently. A message the API cannot carry raises `ValueError`: an alternative other than `text/html` or a second HTML body, a body of another content subtype, no `to` recipient (a `cc`- or `bcc`-only message), `To` or `Cc` in `extra_headers`, an attachment with neither a filename nor a `Content-ID`, or with another disposition than `inline` or `attachment`, invalid `tags` or `idempotency_key`. An API failure raises the typed error of [Errors](#errors).
 - `send_messages` returns the number of messages the API accepted. With `fail_silently=True` those errors are swallowed and the failed messages are not counted.
