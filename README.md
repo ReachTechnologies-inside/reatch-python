@@ -322,7 +322,7 @@ Each next page is requested with the cursor the API returned, unchanged, and the
 `reatch.Webhooks.verify` (also `client.webhooks.verify`) checks a webhook request locally, with no API call and no key: the [Standard Webhooks](https://www.standardwebhooks.com/) signature (HMAC-SHA256, compared in constant time; every `v1,` signature in the header is tried, so a secret rotation works) and the timestamp (within 5 minutes by default; `tolerance_seconds` changes it). It returns the typed event, or raises `WebhookVerificationError`.
 
 - Pass the **raw body** exactly as received (`bytes`, `str`, `bytearray` or `memoryview`), never JSON that was parsed and serialised again.
-- `headers` may be a dict or any headers object with a case-insensitive `.get`, such as Django's `request.headers` or the headers object of an ASGI framework.
+- `headers` may be a dict or any headers object with a case-insensitive `.get`, such as Django's or Flask's `request.headers` or the headers object of an ASGI framework.
 
 Any framework: hand over the raw body and the headers.
 

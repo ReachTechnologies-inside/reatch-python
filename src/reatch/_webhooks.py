@@ -41,10 +41,11 @@ _SPLIT = re.compile(r"\s+|,\s*(?=v[0-9]+,)")
 
 
 class SupportsGet(Protocol):
-    """A header container with a case-insensitive `get`: Django's `request.headers`, Starlette's
-    and `httpx.Headers`."""
+    """A header container with a case-insensitive `get`: Django's `request.headers`, Starlette's,
+    Flask's (Werkzeug's) and `httpx.Headers`. Only `get(name)` is called, so an overloaded `get`
+    with extra parameters fits."""
 
-    def get(self, key: str, default: None = None) -> str | None: ...
+    def get(self, key: str, /) -> str | None: ...
 
 
 @cache
