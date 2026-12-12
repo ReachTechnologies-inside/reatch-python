@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,11 +7,13 @@ name = "reatch"
 dynamic = ["version"]
 description = "Python SDK for the re@ch email API."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["httpx>=0.27,<1"]
 classifiers = [
-  "License :: OSI Approved :: MIT License",
+  "Development Status :: 3 - Alpha",
+  "Framework :: Django",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -19,6 +21,13 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
   "Typing :: Typed",
 ]
+
+[project.urls]
+Homepage = "https://reatch.eu"
+Documentation = "https://docs.reatch.eu"
+Source = "https://github.com/ReachTechnologies-inside/reatch-python"
+Issues = "https://github.com/ReachTechnologies-inside/reatch-python/issues"
+Changelog = "https://github.com/ReachTechnologies-inside/reatch-python/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 django = ["django>=5.2,<6.1"]
