@@ -18,7 +18,7 @@ client.emails.send(
 - A Django email backend, in the `reatch[django]` extra.
 - No telemetry: the library sends nothing anywhere except the API you configure.
 
-Documentation: [Quickstart for Python](https://docs.reatch.eu/quickstart/python). Moving from another provider? See the [migration guide](https://docs.reatch.eu/migrate/resend).
+Documentation: [Quickstart for Python](https://docs.reatch.eu/quickstart/python). Moving from another provider? See the [migration guide](https://docs.reatch.eu/migrate).
 
 ## Install
 
@@ -438,46 +438,9 @@ The library's own timeout and retries still apply on a client you pass.
 
 The package ships `py.typed`. Request params, responses and webhook events are `TypedDict`s with the API's field names, importable from `reatch.types` (`Email`, `EmailsSendParams`, `Domain`, `WebhookEvent`, `UnknownWebhookEvent`, …); `reatch.Page`, `reatch.AsyncPage`, `reatch.RequestOptions` and `reatch.ResponseMeta` are exported from `reatch`. Responses are plain dicts at run time, so they serialise to JSON as they are.
 
-## Development
+## Contributing
 
-```sh
-python -m pip install -r requirements-dev.txt -e .
-python scripts/gen.py --check       # src/reatch/_generated matches the pinned API document (openapi/)
-python scripts/unasync.py --check   # the sync code matches its derivation from the async source
-ruff check . && ruff format --check .
-mypy --strict src scripts conformance
-pyright
-pytest                              # tests/django runs when Django is installed
-python -m build && python scripts/check_dist.py dist/*   # what the sdist and wheel ship
-python scripts/check_readme.py      # the python examples of this README typecheck
-python scripts/coverage.py          # every API operation has its method, and every method an operation
-```
-
-`python scripts/pin_openapi.py --from <api-v1.N tag>` pins a new API document; then `python scripts/gen.py` regenerates the types. The sync code (`src/reatch/_sync`, `tests/_sync`) is derived from the async source by `python scripts/unasync.py`; edit the `_async` files.
-
-The conformance suite (`reatch-sdk-conformance`) drives `conformance/harness.py` through the scenarios that every re@ch SDK must pass, once per client. With both repositories side by side:
-
-```sh
-cd ../reatch-sdk-conformance && npm ci
-REATCH_HARNESS_CLIENT=sync npx reatch-conformance run --harness "python ../reatch-python/conformance/harness.py"
-REATCH_HARNESS_CLIENT=async npx reatch-conformance run --harness "python ../reatch-python/conformance/harness.py"
-```
-
-CI (`.github/workflows/ci.yml`) runs the checks on Python 3.11, 3.12, 3.13 and 3.14 (without Django), the Django tests on Python 3.11 with Django 5.2 and Python 3.14 with Django 6.0, and the conformance suite with both clients on Python 3.11 and 3.14. One more job runs the unit tests on Python 3.11 with httpx pinned to 0.27, the lowest version `pyproject.toml` allows. The conformance repository is checked out with the `CONFORMANCE_READ_TOKEN` secret (read access to it); without the secret the conformance jobs are skipped with a notice.
-
-## Releasing
-
-Releases are off until beta. `.github/workflows/release.yml` has two switches, both repository variables:
-
-| Switch | Turns on |
-|---|---|
-| `RELEASE_ENABLED=true` | **release-please** on every push to `main`: it opens or updates a release pull request from the conventional commits (the version in `src/reatch/_version.py`, which `pyproject.toml` reads, and `CHANGELOG.md`), and creates the tag and GitHub release when that pull request is merged. |
-| `PUBLISH_ENABLED=true` | **PyPI upload** of a version that has a GitHub release and is not on PyPI yet, in two jobs. **build** (read-only permissions) checks out the release tag `v<version>` (never a later commit of `main`, so a re-run cannot publish other code under a released version), runs every check, the Django tests and the full conformance suite with both clients on it, then builds the sdist and wheel, checks their contents and keeps them as a workflow artifact. **publish** (`id-token: write`) runs no project code: it installs `twine` and its dependencies from `requirements-publish.txt` (pinned with hashes, wheels only), downloads that artifact, checks it (name, version, not private), exchanges the job's OIDC token for a short-lived PyPI token and uploads with `twine`. Needs `RELEASE_ENABLED`, and the `CONFORMANCE_READ_TOKEN` secret: without it the build job fails instead of publishing. |
-
-- **Token.** Opening release pull requests needs a `RELEASE_PLEASE_TOKEN` secret with permission to create pull requests (a fine-grained token for this repository with contents, pull requests and issues write access): the organisation does not let workflows open pull requests with their own token.
-- **PyPI.** Publishing uses PyPI trusted publishing: no PyPI token is stored. The project lead adds the trusted publisher on pypi.org (for the `reatch` project, or as a pending publisher before the first upload): this repository's owner and name, the workflow `release.yml`, no environment.
-- **First release.** `release-please-config.json` holds `"release-as": "0.1.0"`: the commits since the start would otherwise propose 0.2.0. Remove that line right after `v0.1.0` is released, or the next release pull request proposes 0.1.0 again.
-- **Before the switches.** The project lead sets `RELEASE_PLEASE_TOKEN` (or opens the release pull request from a maintainer machine with `npx release-please@17.12.0 release-pr`), configures the trusted publisher, then sets `RELEASE_ENABLED` and `PUBLISH_ENABLED` to `true`. The `Private :: Do Not Upload` classifier is gone from `pyproject.toml` (PyPI refuses any upload that carries it); both jobs fail if it comes back.
+See [CONTRIBUTING.md](https://github.com/ReachTechnologies-inside/reatch-python/blob/main/CONTRIBUTING.md) to work on this library.
 
 ## Licence
 
