@@ -1,4 +1,4 @@
-# Releases, off until beta (README "Releasing"). Each job has its own switch, a repository variable:
+# Releases (RELEASING.md). Each job has its own switch, a repository variable:
 #
 #   RELEASE_ENABLED=true  release-please: creates the tag and GitHub release of a merged release pull
 #                         request, then opens or updates the next release pull request from the
@@ -63,7 +63,9 @@ jobs:
           --target-branch "$GITHUB_REF_NAME"
           --config-file release-please-config.json --manifest-file .release-please-manifest.json
 
+      # A failure here (an API error, no token allowed to open pull requests) must not skip the build.
       - name: Open or update the release pull request
+        continue-on-error: true
         env:
           TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
         run: >-
@@ -137,7 +139,7 @@ jobs:
         if: steps.version.outputs.publish == 'true'
         run: |
           if grep -q 'Private :: Do Not Upload' pyproject.toml; then
-            echo '::error::pyproject.toml has the "Private :: Do Not Upload" classifier; remove it to publish (README, Releasing).'
+            echo '::error::pyproject.toml has the "Private :: Do Not Upload" classifier; remove it to publish (RELEASING.md).'
             exit 1
           fi
 
@@ -151,6 +153,15 @@ jobs:
             echo "::error::CONFORMANCE_READ_TOKEN is not set: the conformance suite cannot run, so the release is not published."
             exit 1
           fi
+
+      # The token is used here, before any project code runs (install scripts, tests).
+      - uses: actions/checkout@v7
+        if: steps.version.outputs.publish == 'true'
+        with:
+          repository: ${{ github.repository_owner }}/reatch-sdk-conformance
+          token: ${{ secrets.CONFORMANCE_READ_TOKEN }}
+          path: reatch-sdk-conformance
+          persist-credentials: false
 
       - name: Install
         if: steps.version.outputs.publish == 'true'
@@ -175,14 +186,6 @@ jobs:
         run: |
           python -m pip install -r requirements-django60.txt
           pytest tests/django
-
-      - uses: actions/checkout@v7
-        if: steps.version.outputs.publish == 'true'
-        with:
-          repository: ${{ github.repository_owner }}/reatch-sdk-conformance
-          token: ${{ secrets.CONFORMANCE_READ_TOKEN }}
-          path: reatch-sdk-conformance
-          persist-credentials: false
 
       - uses: actions/setup-node@v7
         if: steps.version.outputs.publish == 'true'
@@ -223,7 +226,7 @@ jobs:
           name: python-dist
           path: reatch-python/dist/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # Holds id-token: write, so it runs no project code: it checks out requirements-publish.txt only
   # (from the commit that runs this workflow, as the workflow itself), installs twine and its
@@ -258,7 +261,7 @@ jobs:
           python -m pip install --disable-pip-version-check --require-hashes
           --only-binary :all: -r publish/requirements-publish.txt
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v7
         with:
           name: python-dist
           path: ${{ runner.temp }}/dist
@@ -283,7 +286,7 @@ jobs:
               print(f"::error::the wheel holds {metadata['Name']} {metadata['Version']}, not reatch {version}.")
               sys.exit(1)
           if "Private :: Do Not Upload" in (metadata.get_all("Classifier") or []):
-              print('::error::the wheel has the "Private :: Do Not Upload" classifier; remove it to publish (README, Releasing).')
+              print('::error::the wheel has the "Private :: Do Not Upload" classifier; remove it to publish (RELEASING.md).')
               sys.exit(1)
           EOF
           python -m twine check --strict "$dist"/*
