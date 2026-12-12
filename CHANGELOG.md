@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/ReachTechnologies-inside/reatch-python/compare/v0.1.0...v0.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **webhooks:** verify's headers type accepts an overloaded get, such as Flask's request.headers ([eff0700](https://github.com/ReachTechnologies-inside/reatch-python/commit/eff070040447b375e3630340a4824a12ade09264))
+
 ## [0.1.0](https://github.com/ReachTechnologies-inside/reatch-python/releases/tag/v0.1.0) (2026-12-12)
 
 First public release of `reatch`, the official Python library for the re@ch email API, generated from API document `api-v1.2`.
