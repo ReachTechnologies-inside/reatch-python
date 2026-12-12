@@ -666,13 +666,19 @@ _MAP = MapShape()
 # types.py
 # ---------------------------------------------------------------------------------------------
 
+# Where this component schema is referenced, the type is `WebhookEvent | UnknownWebhookEvent`.
+OPEN_EVENT_UNION = "WebhookEvent"
+
 UNKNOWN_EVENT = '''
 
 class UnknownWebhookEvent(TypedDict):
     """An event whose `type` this SDK version does not know: verification returns it as is."""
 
     id: str
+    object: Literal["event"]
     type: str
+    api_version: str
+    livemode: bool
     created_at: datetime
     data: dict[str, Any]
 '''
@@ -766,7 +772,13 @@ class TypeGen:
         if s is None:
             return "Any"
         if "$ref" in s:
-            return self.component(ref_name(s["$ref"]), mode)
+            name = ref_name(s["$ref"])
+            rendered = self.component(name, mode)
+            if name == OPEN_EVENT_UNION and not top:
+                # A stored or delivered event may be of a type newer than this SDK: the same
+                # open union as the return type of `webhooks.verify`.
+                return f"{rendered} | UnknownWebhookEvent"
+            return rendered
         types = types_of(s)
         nullable = "null" in types
         parts: list[str] = []
@@ -849,7 +861,12 @@ def emit_types(model: Model, pinned: dict[str, str]) -> str:
         gen.component(name, "input")
     for op in model.operations:
         gen.params(op)
-    body = "\n\n".join(block.rstrip("\n") + "\n" for block in gen.blocks) + UNKNOWN_EVENT
+    # UnknownWebhookEvent comes first: the typed dicts that refer to it are evaluated at definition.
+    body = (
+        UNKNOWN_EVENT.strip("\n")
+        + "\n\n\n"
+        + "\n\n".join(block.rstrip("\n") + "\n" for block in gen.blocks)
+    )
 
     typing_names = [
         n

@@ -8,6 +8,18 @@ from datetime import datetime
 from typing import Any, Literal, NotRequired, TypedDict, Union
 
 
+class UnknownWebhookEvent(TypedDict):
+    """An event whose `type` this SDK version does not know: verification returns it as is."""
+
+    id: str
+    object: Literal["event"]
+    type: str
+    api_version: str
+    livemode: bool
+    created_at: datetime
+    data: dict[str, Any]
+
+
 class ApiKey(TypedDict):
     created_at: datetime
     created_by_key_id: str | None
@@ -1013,7 +1025,7 @@ class WebhookDelivery(TypedDict):
     id: str
     next_attempt_at: datetime | None
     object: Literal["webhook_delivery"]
-    payload: WebhookEvent
+    payload: WebhookEvent | UnknownWebhookEvent
     status: Literal["pending", "retrying", "succeeded", "failed"]
 
 
@@ -1365,12 +1377,3 @@ class WebhooksListParams(TypedDict):
 
 
 WebhooksUpdateParams = UpdateWebhookBody
-
-
-class UnknownWebhookEvent(TypedDict):
-    """An event whose `type` this SDK version does not know: verification returns it as is."""
-
-    id: str
-    type: str
-    created_at: datetime
-    data: dict[str, Any]

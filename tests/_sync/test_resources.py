@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from functools import reduce
 from typing import Any
 
@@ -17,6 +18,7 @@ from reatch._sync._client import Client
 from reatch._generated.operations import OPERATIONS, OperationDef
 from reatch._generated.types import BatchSendParams
 from reatch._response import ResponseMeta
+from reatch._webhooks import known_event
 
 KEY = "rch_test_0123456789abcdef"
 PAGE: dict[str, object] = {
@@ -137,6 +139,41 @@ def test_paged_methods_accept_params_and_options() -> None:
     (request,) = handler.requests
     assert request.url.path == "/v1/webhooks/wh_1/deliveries/dl_1/attempts"
     assert request.url.params["limit"] == "3"
+
+
+def test_delivery_payload_of_an_unknown_event_type_is_kept() -> None:
+    """Stored payloads can be of an event type newer than this SDK: converted, never refused."""
+    delivery = {
+        "object": "webhook_delivery",
+        "id": "dl_1",
+        "event_id": "evt_9",
+        "event_type": "future.thing",
+        "status": "succeeded",
+        "attempt_count": 1,
+        "next_attempt_at": None,
+        "created_at": "2026-12-09T10:00:00.000Z",
+        "payload": {
+            "id": "evt_9",
+            "type": "future.thing",
+            "created_at": "2026-12-09T09:59:58.412Z",
+            "data": {"extra_field": [1, 2], "tags": {"createdAt": "2026-01-01T00:00:00Z"}},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=delivery)
+
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    client = Client(KEY, http_client=http)
+
+    got = client.webhooks.deliveries.get("wh_1", "dl_1")
+
+    payload: Any = got["payload"]
+    assert payload["type"] == "future.thing"
+    assert payload["data"]["extra_field"] == [1, 2]
+    assert payload["data"]["tags"] == {"createdAt": "2026-01-01T00:00:00Z"}
+    assert payload["created_at"] == datetime(2026, 12, 9, 9, 59, 58, 412000, tzinfo=UTC)
+    assert known_event(payload) is None
 
 
 def test_path_arguments_are_percent_encoded() -> None:

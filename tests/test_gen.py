@@ -208,7 +208,10 @@ def test_event_union_has_17() -> None:
     assert all(typing.is_typeddict(member) for member in members)
     assert generated_types.UnknownWebhookEvent.__required_keys__ == {
         "id",
+        "object",
         "type",
+        "api_version",
+        "livemode",
         "created_at",
         "data",
     }

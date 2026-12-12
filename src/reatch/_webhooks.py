@@ -59,12 +59,16 @@ def _known_types() -> frozenset[str]:
 
 
 def known_event(event: WebhookEvent | UnknownWebhookEvent) -> WebhookEvent | None:
-    """The event itself if this SDK version knows its `type`, else None (an `UnknownWebhookEvent`).
+    """The event itself if this SDK version knows its `type`, else None (an `UnknownWebhookEvent`,
+    or a payload whose `type` is missing or not a string).
+
+    Accepts a verified event and the `payload` of a webhook delivery alike.
 
     Narrows under mypy and pyright alike: after `known = known_event(event)` and
     `if known is not None`, `known["type"]` narrows `known["data"]` to the data of that event type.
     """
-    if event["type"] not in _known_types():
+    event_type = cast("Mapping[str, object]", event).get("type")
+    if not isinstance(event_type, str) or event_type not in _known_types():
         return None
     return cast("WebhookEvent", event)
 
