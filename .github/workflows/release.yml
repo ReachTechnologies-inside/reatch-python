@@ -19,7 +19,11 @@
 # PyPI trusted publishing (OIDC): no PyPI token is stored; the publish job exchanges its OIDC token for a
 # short-lived upload token at PyPI's documented endpoint, without a third-party action. It also needs
 # the CONFORMANCE_READ_TOKEN secret (read access to reatch-sdk-conformance); without it publishing
-# fails. PyPI refuses uploads while pyproject.toml has the "Private :: Do Not Upload" classifier.
+# fails. PyPI refuses uploads that carry the "Private :: Do Not Upload" classifier: pyproject.toml has
+# none, and the build and publish jobs below fail if one is ever added back.
+#
+# release-please-config.json holds "release-as": "0.1.0" for the first release only (without it the
+# commits since the start propose 0.2.0). Remove that line in the commit after v0.1.0 is released.
 name: release
 
 on:

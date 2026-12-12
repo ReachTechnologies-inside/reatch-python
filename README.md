@@ -465,7 +465,7 @@ REATCH_HARNESS_CLIENT=sync npx reatch-conformance run --harness "python ../reatc
 REATCH_HARNESS_CLIENT=async npx reatch-conformance run --harness "python ../reatch-python/conformance/harness.py"
 ```
 
-CI (`.github/workflows/ci.yml`) runs the checks on Python 3.11, 3.12, 3.13 and 3.14 (without Django), the Django tests on Python 3.11 with Django 5.2 and Python 3.14 with Django 6.0, and the conformance suite with both clients on Python 3.11 and 3.14. The conformance repository is checked out with the `CONFORMANCE_READ_TOKEN` secret (read access to it); without the secret the conformance jobs are skipped with a notice.
+CI (`.github/workflows/ci.yml`) runs the checks on Python 3.11, 3.12, 3.13 and 3.14 (without Django), the Django tests on Python 3.11 with Django 5.2 and Python 3.14 with Django 6.0, and the conformance suite with both clients on Python 3.11 and 3.14. One more job runs the unit tests on Python 3.11 with httpx pinned to 0.27, the lowest version `pyproject.toml` allows. The conformance repository is checked out with the `CONFORMANCE_READ_TOKEN` secret (read access to it); without the secret the conformance jobs are skipped with a notice.
 
 ## Releasing
 
@@ -478,7 +478,8 @@ Releases are off until beta. `.github/workflows/release.yml` has two switches, b
 
 - **Token.** Opening release pull requests needs a `RELEASE_PLEASE_TOKEN` secret with permission to create pull requests (a fine-grained token for this repository with contents, pull requests and issues write access): the organisation does not let workflows open pull requests with their own token.
 - **PyPI.** Publishing uses PyPI trusted publishing: no PyPI token is stored. The project lead adds the trusted publisher on pypi.org (for the `reatch` project, or as a pending publisher before the first upload): this repository's owner and name, the workflow `release.yml`, no environment.
-- **At beta, the project lead** removes the `Private :: Do Not Upload` classifier from `pyproject.toml` (PyPI refuses any upload that carries it), sets `RELEASE_PLEASE_TOKEN`, configures the trusted publisher, then sets `RELEASE_ENABLED` and `PUBLISH_ENABLED` to `true`.
+- **First release.** `release-please-config.json` holds `"release-as": "0.1.0"`: the commits since the start would otherwise propose 0.2.0. Remove that line right after `v0.1.0` is released, or the next release pull request proposes 0.1.0 again.
+- **Before the switches.** The project lead sets `RELEASE_PLEASE_TOKEN` (or opens the release pull request from a maintainer machine with `npx release-please@17.12.0 release-pr`), configures the trusted publisher, then sets `RELEASE_ENABLED` and `PUBLISH_ENABLED` to `true`. The `Private :: Do Not Upload` classifier is gone from `pyproject.toml` (PyPI refuses any upload that carries it); both jobs fail if it comes back.
 
 ## Licence
 
