@@ -18,6 +18,8 @@ client.emails.send(
 - A Django email backend, in the `reatch[django]` extra.
 - No telemetry: the library sends nothing anywhere except the API you configure.
 
+Documentation: [Quickstart for Python](https://docs.reatch.eu/quickstart/python). Moving from another provider? See the [migration guide](https://docs.reatch.eu/migrate/resend).
+
 ## Install
 
 ```sh
