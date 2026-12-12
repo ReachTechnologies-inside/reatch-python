@@ -36,13 +36,13 @@ class SuppressionsWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["suppressions.add"], (), params, options)
 
     def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[SuppressionDeleted, ResponseMeta]:
         """Remove a suppression."""
         return self._call(OPERATIONS["suppressions.delete"], (id,), None, options)
 
     def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Suppression, ResponseMeta]:
         """Retrieve a suppression."""
         return self._call(OPERATIONS["suppressions.get"], (id,), None, options)
@@ -82,11 +82,13 @@ class SuppressionsResource(Resource):
         """Add addresses to the suppression list."""
         return self._call(OPERATIONS["suppressions.add"], (), params, options)
 
-    def delete(self, id: str, *, options: RequestOptions | None = None) -> SuppressionDeleted:
+    def delete(
+        self, id: str, /, *, options: RequestOptions | None = None
+    ) -> SuppressionDeleted:
         """Remove a suppression."""
         return self._call(OPERATIONS["suppressions.delete"], (id,), None, options)
 
-    def get(self, id: str, *, options: RequestOptions | None = None) -> Suppression:
+    def get(self, id: str, /, *, options: RequestOptions | None = None) -> Suppression:
         """Retrieve a suppression."""
         return self._call(OPERATIONS["suppressions.get"], (id,), None, options)
 

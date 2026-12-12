@@ -25,7 +25,7 @@ from typing import Protocol, cast
 from reatch._convert import from_wire
 from reatch._errors import WebhookVerificationError
 from reatch._generated.shapes import SHAPES
-from reatch._generated.types import WebhookEvent
+from reatch._generated.types import UnknownWebhookEvent, WebhookEvent
 
 DEFAULT_TOLERANCE_SECONDS = 300
 
@@ -112,8 +112,11 @@ def verify(
     headers: Mapping[str, str] | SupportsGet,
     secret: str,
     tolerance_seconds: int = DEFAULT_TOLERANCE_SECONDS,
-) -> WebhookEvent:
+) -> WebhookEvent | UnknownWebhookEvent:
     """Verify a webhook and return its event; raises `WebhookVerificationError`.
+
+    An event whose `type` this SDK version does not know is returned as an `UnknownWebhookEvent`
+    (its `data` a plain dict, as sent), never refused: keep a default branch.
 
     `payload` is the raw request body exactly as received. `headers` holds `webhook-id`,
     `webhook-timestamp` and `webhook-signature` (names in any case). `secret` is the endpoint's
@@ -171,4 +174,7 @@ def verify(
         raise WebhookVerificationError("The signed payload is not UTF-8 JSON.") from cause
     if not isinstance(event, dict):
         raise WebhookVerificationError("The signed payload is not a JSON object.")
-    return cast("WebhookEvent", from_wire(cast("dict[str, object]", event), SHAPES["WebhookEvent"]))
+    return cast(
+        "WebhookEvent | UnknownWebhookEvent",
+        from_wire(cast("dict[str, object]", event), SHAPES["WebhookEvent"]),
+    )

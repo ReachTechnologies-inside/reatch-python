@@ -34,7 +34,7 @@ class AsyncEmailsAttachmentsWithResponse(AsyncResourceWithResponse):
     """`client.emails.attachments` with the response metadata."""
 
     async def get(
-        self, email_id: str, attachment_id: str, *, options: RequestOptions | None = None
+        self, email_id: str, attachment_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Attachment, ResponseMeta]:
         """Retrieve an attachment."""
         return await self._call(
@@ -48,7 +48,7 @@ class AsyncEmailsAttachmentsWithResponse(AsyncResourceWithResponse):
         )
 
     async def list(
-        self, email_id: str, *, options: RequestOptions | None = None
+        self, email_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[AttachmentList, ResponseMeta]:
         """List the attachments of an email."""
         return await self._call(OPERATIONS["emails.attachments.list"], (email_id,), None, options)
@@ -62,7 +62,7 @@ class AsyncEmailsAttachmentsResource(AsyncResource):
         self.with_response = AsyncEmailsAttachmentsWithResponse(client)
 
     async def get(
-        self, email_id: str, attachment_id: str, *, options: RequestOptions | None = None
+        self, email_id: str, attachment_id: str, /, *, options: RequestOptions | None = None
     ) -> Attachment:
         """Retrieve an attachment."""
         return await self._call(
@@ -75,7 +75,9 @@ class AsyncEmailsAttachmentsResource(AsyncResource):
             options,
         )
 
-    async def list(self, email_id: str, *, options: RequestOptions | None = None) -> AttachmentList:
+    async def list(
+        self, email_id: str, /, *, options: RequestOptions | None = None
+    ) -> AttachmentList:
         """List the attachments of an email."""
         return await self._call(OPERATIONS["emails.attachments.list"], (email_id,), None, options)
 
@@ -86,6 +88,7 @@ class AsyncEmailsEventsWithResponse(AsyncResourceWithResponse):
     async def list(
         self,
         email_id: str,
+        /,
         params: EmailsEventsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -104,6 +107,7 @@ class AsyncEmailsEventsResource(AsyncResource):
     def list(
         self,
         email_id: str,
+        /,
         params: EmailsEventsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -118,6 +122,7 @@ class AsyncEmailsRecipientsWithResponse(AsyncResourceWithResponse):
     async def list(
         self,
         email_id: str,
+        /,
         params: EmailsRecipientsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -136,6 +141,7 @@ class AsyncEmailsRecipientsResource(AsyncResource):
     def list(
         self,
         email_id: str,
+        /,
         params: EmailsRecipientsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -154,13 +160,13 @@ class AsyncEmailsWithResponse(AsyncResourceWithResponse):
         self.recipients = AsyncEmailsRecipientsWithResponse(client)
 
     async def cancel(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Email, ResponseMeta]:
         """Cancel a scheduled email."""
         return await self._call(OPERATIONS["emails.cancel"], (id,), None, options)
 
     async def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Email, ResponseMeta]:
         """Retrieve an email."""
         return await self._call(OPERATIONS["emails.get"], (id,), None, options)
@@ -184,7 +190,7 @@ class AsyncEmailsWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["emails.send"], (), params, options)
 
     async def update(
-        self, id: str, params: EmailsUpdateParams, *, options: RequestOptions | None = None
+        self, id: str, /, params: EmailsUpdateParams, *, options: RequestOptions | None = None
     ) -> tuple[Email, ResponseMeta]:
         """Reschedule an email."""
         return await self._call(OPERATIONS["emails.update"], (id,), params, options)
@@ -200,11 +206,11 @@ class AsyncEmailsResource(AsyncResource):
         self.recipients = AsyncEmailsRecipientsResource(client)
         self.with_response = AsyncEmailsWithResponse(client)
 
-    async def cancel(self, id: str, *, options: RequestOptions | None = None) -> Email:
+    async def cancel(self, id: str, /, *, options: RequestOptions | None = None) -> Email:
         """Cancel a scheduled email."""
         return await self._call(OPERATIONS["emails.cancel"], (id,), None, options)
 
-    async def get(self, id: str, *, options: RequestOptions | None = None) -> Email:
+    async def get(self, id: str, /, *, options: RequestOptions | None = None) -> Email:
         """Retrieve an email."""
         return await self._call(OPERATIONS["emails.get"], (id,), None, options)
 
@@ -227,7 +233,7 @@ class AsyncEmailsResource(AsyncResource):
         return await self._call(OPERATIONS["emails.send"], (), params, options)
 
     async def update(
-        self, id: str, params: EmailsUpdateParams, *, options: RequestOptions | None = None
+        self, id: str, /, params: EmailsUpdateParams, *, options: RequestOptions | None = None
     ) -> Email:
         """Reschedule an email."""
         return await self._call(OPERATIONS["emails.update"], (id,), params, options)

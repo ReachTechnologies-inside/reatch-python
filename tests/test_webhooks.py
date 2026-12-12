@@ -9,6 +9,7 @@ import base64
 import hashlib
 import hmac
 import json
+import typing
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,9 +18,11 @@ from typing import Any
 import httpx
 import pytest
 
+import reatch.types
 from reatch import _webhooks
 from reatch._async._client import AsyncClient
 from reatch._errors import WebhookVerificationError
+from reatch._generated.types import UnknownWebhookEvent
 from reatch._sync._client import Client
 from reatch._webhooks import verify
 
@@ -289,6 +292,35 @@ def test_unknown_type_returned_without_conversion() -> None:
     assert event["type"] == "future.thing"
     assert event["data"]["extra_field"] == [1, 2]
     assert event["data"]["tags"] == {"createdAt": "2026-01-01T00:00:00Z", "userId": "42"}
+
+
+def test_known_type_is_a_typed_event_and_unknown_is_an_unknown_event() -> None:
+    known = verify_event(event_payload("email.delivered"))
+    unknown = verify_event(event_payload("future.thing", extra_field=[1, 2]))
+
+    assert known["type"] == "email.delivered"
+    assert known["data"]["email_id"] == "e1"
+    assert set(unknown) >= set(UnknownWebhookEvent.__required_keys__)
+    assert unknown["id"] == "evt_1"
+    assert unknown["type"] == "future.thing"
+    assert unknown["created_at"] == datetime(2026, 12, 9, 9, 59, 58, 412000, tzinfo=UTC)
+    assert isinstance(unknown["data"], dict)
+    assert unknown["data"]["extra_field"] == [1, 2]
+
+
+def test_unknown_type_with_a_bad_signature_still_raises() -> None:
+    payload = event_payload("future.thing")
+    headers = headers_for(sign(payload, secret="whsec_" + "A" * 32))
+
+    with pytest.raises(WebhookVerificationError, match="signature"):
+        verify(payload=payload, headers=headers, secret=SECRET)
+
+
+def test_verify_return_type_names_unknown_event() -> None:
+    returns = typing.get_type_hints(verify)["return"]
+
+    assert UnknownWebhookEvent in typing.get_args(returns)
+    assert "UnknownWebhookEvent" in reatch.types.__all__
 
 
 @pytest.mark.parametrize("payload", ["not json", "[1, 2]", '"text"'])

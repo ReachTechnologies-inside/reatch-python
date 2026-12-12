@@ -35,13 +35,13 @@ class AsyncSuppressionsWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["suppressions.add"], (), params, options)
 
     async def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[SuppressionDeleted, ResponseMeta]:
         """Remove a suppression."""
         return await self._call(OPERATIONS["suppressions.delete"], (id,), None, options)
 
     async def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Suppression, ResponseMeta]:
         """Retrieve a suppression."""
         return await self._call(OPERATIONS["suppressions.get"], (id,), None, options)
@@ -81,11 +81,13 @@ class AsyncSuppressionsResource(AsyncResource):
         """Add addresses to the suppression list."""
         return await self._call(OPERATIONS["suppressions.add"], (), params, options)
 
-    async def delete(self, id: str, *, options: RequestOptions | None = None) -> SuppressionDeleted:
+    async def delete(
+        self, id: str, /, *, options: RequestOptions | None = None
+    ) -> SuppressionDeleted:
         """Remove a suppression."""
         return await self._call(OPERATIONS["suppressions.delete"], (id,), None, options)
 
-    async def get(self, id: str, *, options: RequestOptions | None = None) -> Suppression:
+    async def get(self, id: str, /, *, options: RequestOptions | None = None) -> Suppression:
         """Retrieve a suppression."""
         return await self._call(OPERATIONS["suppressions.get"], (id,), None, options)
 

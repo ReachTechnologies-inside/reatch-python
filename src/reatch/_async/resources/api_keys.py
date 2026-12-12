@@ -33,13 +33,13 @@ class AsyncApiKeysWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["api_keys.create"], (), params, options)
 
     async def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[ApiKeyDeleted, ResponseMeta]:
         """Revoke an API key."""
         return await self._call(OPERATIONS["api_keys.delete"], (id,), None, options)
 
     async def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[ApiKey, ResponseMeta]:
         """Retrieve an API key."""
         return await self._call(OPERATIONS["api_keys.get"], (id,), None, options)
@@ -53,6 +53,7 @@ class AsyncApiKeysWithResponse(AsyncResourceWithResponse):
     async def update(
         self,
         id: str,
+        /,
         params: ApiKeysUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -74,11 +75,11 @@ class AsyncApiKeysResource(AsyncResource):
         """Create an API key."""
         return await self._call(OPERATIONS["api_keys.create"], (), params, options)
 
-    async def delete(self, id: str, *, options: RequestOptions | None = None) -> ApiKeyDeleted:
+    async def delete(self, id: str, /, *, options: RequestOptions | None = None) -> ApiKeyDeleted:
         """Revoke an API key."""
         return await self._call(OPERATIONS["api_keys.delete"], (id,), None, options)
 
-    async def get(self, id: str, *, options: RequestOptions | None = None) -> ApiKey:
+    async def get(self, id: str, /, *, options: RequestOptions | None = None) -> ApiKey:
         """Retrieve an API key."""
         return await self._call(OPERATIONS["api_keys.get"], (id,), None, options)
 
@@ -91,6 +92,7 @@ class AsyncApiKeysResource(AsyncResource):
     async def update(
         self,
         id: str,
+        /,
         params: ApiKeysUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,

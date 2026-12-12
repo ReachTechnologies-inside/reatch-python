@@ -32,6 +32,7 @@ class DomainsDnsSetupWithResponse(ResourceWithResponse):
     def cloudflare(
         self,
         domain_id: str,
+        /,
         params: DomainsDnsSetupCloudflareParams,
         *,
         options: RequestOptions | None = None,
@@ -52,6 +53,7 @@ class DomainsDnsSetupResource(Resource):
     def cloudflare(
         self,
         domain_id: str,
+        /,
         params: DomainsDnsSetupCloudflareParams,
         *,
         options: RequestOptions | None = None,
@@ -76,13 +78,13 @@ class DomainsWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["domains.create"], (), params, options)
 
     def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[DomainDeleted, ResponseMeta]:
         """Delete a domain."""
         return self._call(OPERATIONS["domains.delete"], (id,), None, options)
 
     def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Domain, ResponseMeta]:
         """Retrieve a domain."""
         return self._call(OPERATIONS["domains.get"], (id,), None, options)
@@ -96,6 +98,7 @@ class DomainsWithResponse(ResourceWithResponse):
     def update(
         self,
         id: str,
+        /,
         params: DomainsUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -104,7 +107,7 @@ class DomainsWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["domains.update"], (id,), params, options)
 
     def verify(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[DomainVerifyAccepted, ResponseMeta]:
         """Request a DNS check now."""
         return self._call(OPERATIONS["domains.verify"], (id,), None, options)
@@ -124,11 +127,11 @@ class DomainsResource(Resource):
         """Add a domain."""
         return self._call(OPERATIONS["domains.create"], (), params, options)
 
-    def delete(self, id: str, *, options: RequestOptions | None = None) -> DomainDeleted:
+    def delete(self, id: str, /, *, options: RequestOptions | None = None) -> DomainDeleted:
         """Delete a domain."""
         return self._call(OPERATIONS["domains.delete"], (id,), None, options)
 
-    def get(self, id: str, *, options: RequestOptions | None = None) -> Domain:
+    def get(self, id: str, /, *, options: RequestOptions | None = None) -> Domain:
         """Retrieve a domain."""
         return self._call(OPERATIONS["domains.get"], (id,), None, options)
 
@@ -141,6 +144,7 @@ class DomainsResource(Resource):
     def update(
         self,
         id: str,
+        /,
         params: DomainsUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -149,7 +153,7 @@ class DomainsResource(Resource):
         return self._call(OPERATIONS["domains.update"], (id,), params, options)
 
     def verify(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> DomainVerifyAccepted:
         """Request a DNS check now."""
         return self._call(OPERATIONS["domains.verify"], (id,), None, options)

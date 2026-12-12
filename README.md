@@ -97,7 +97,7 @@ asyncio.run(main())
 
 The module-level names are `reatch.Emails`, `reatch.Batch`, `reatch.Domains`, `reatch.ApiKeys`, `reatch.Webhooks`, `reatch.Suppressions`, `reatch.Privacy` and `reatch.Usage`. On a client the same groups are attributes in snake_case: `emails` (with `attachments`, `recipients`, `events`), `batch`, `domains` (with `dns_setup`), `api_keys`, `webhooks` (with `deliveries`), `suppressions`, `privacy` and `usage`.
 
-A method takes the path parameters first, positionally, then one dict (the request body or the query), then the keyword-only `options` (`idempotency_key`, `timeout`, `max_retries`).
+A method takes the path parameters first, positionally only (`client.emails.get("…")`, never `id=`), then one dict (the request body or the query), then the keyword-only `options` (`idempotency_key`, `timeout`, `max_retries`).
 
 `AsyncClient` runs on asyncio; other event loops are not supported. Its waits between retries never block the event loop.
 
@@ -324,8 +324,10 @@ Any framework: hand over the raw body and the headers.
 ```python
 import os
 from collections.abc import Mapping
+from typing import cast
 
 import reatch
+from reatch.types import WebhookEventEmailBounced, WebhookEventEmailDelivered
 
 
 def handle_webhook(body: bytes, headers: Mapping[str, str]) -> int:
@@ -338,9 +340,11 @@ def handle_webhook(body: bytes, headers: Mapping[str, str]) -> int:
         return 400
 
     if event["type"] == "email.bounced":
-        print(event["data"]["recipient"], event["data"]["bounce"]["type"])  # typed for this event
+        bounced = cast("WebhookEventEmailBounced", event)  # a checker cannot narrow on the type
+        print(bounced["data"]["recipient"], bounced["data"]["bounce"]["type"])
     elif event["type"] == "email.delivered":
-        print(event["data"]["email_id"])
+        delivered = cast("WebhookEventEmailDelivered", event)
+        print(delivered["data"]["email_id"])
     else:
         # Keep a default branch: an event type newer than this version of the library is
         # returned (shaped as reatch.types.UnknownWebhookEvent), not refused.
@@ -372,11 +376,11 @@ def reatch_webhook(request: HttpRequest) -> HttpResponse:
     except reatch.WebhookVerificationError:
         return HttpResponse("invalid signature", status=400)
     if event["type"] == "email.complained":
-        print(event["data"]["recipient"])
+        print(event["data"].get("recipient"))
     return HttpResponse(status=204)
 ```
 
-The return type is the union of the event types this version knows, so `event["data"]` narrows on `event["type"]`. An event of a newer type still verifies and is returned with the same envelope; the payload is not validated against a schema, and fields the library does not know are kept.
+The return type is `WebhookEvent | UnknownWebhookEvent`: the union of the event types this version knows, plus `UnknownWebhookEvent` (`id`, `type`, `created_at` and `data` as the plain dict that was sent) for an event type a newer API sends. Such an event still verifies and is returned, never refused; the payload is not validated against a schema, and fields the library does not know are kept. Because `UnknownWebhookEvent.type` is a plain `str`, a type checker does not narrow the union on `event["type"]`: `cast` to the event class you handle (as above), or read `event["data"]` as a dict. At run time `event["type"]` is exactly what was sent.
 
 `REATCH_WEBHOOK_SECRET` is your own variable; the library does not read it.
 

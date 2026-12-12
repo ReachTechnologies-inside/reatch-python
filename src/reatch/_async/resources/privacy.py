@@ -43,7 +43,7 @@ class AsyncPrivacyErasuresWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["privacy.erasures.create"], (), params, options)
 
     async def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[PrivacyErasure, ResponseMeta]:
         """Retrieve an erasure."""
         return await self._call(OPERATIONS["privacy.erasures.get"], (id,), None, options)
@@ -62,7 +62,7 @@ class AsyncPrivacyErasuresResource(AsyncResource):
         """Erase a data subject."""
         return await self._call(OPERATIONS["privacy.erasures.create"], (), params, options)
 
-    async def get(self, id: str, *, options: RequestOptions | None = None) -> PrivacyErasure:
+    async def get(self, id: str, /, *, options: RequestOptions | None = None) -> PrivacyErasure:
         """Retrieve an erasure."""
         return await self._call(OPERATIONS["privacy.erasures.get"], (id,), None, options)
 
@@ -77,13 +77,13 @@ class AsyncPrivacyExportsWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["privacy.exports.create"], (), params, options)
 
     async def download(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[bytes, ResponseMeta]:
         """Download an export."""
         return await self._call(OPERATIONS["privacy.exports.download"], (id,), None, options)
 
     async def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[PrivacyExport, ResponseMeta]:
         """Retrieve an export."""
         return await self._call(OPERATIONS["privacy.exports.get"], (id,), None, options)
@@ -102,11 +102,11 @@ class AsyncPrivacyExportsResource(AsyncResource):
         """Export a data subject's data."""
         return await self._call(OPERATIONS["privacy.exports.create"], (), params, options)
 
-    async def download(self, id: str, *, options: RequestOptions | None = None) -> bytes:
+    async def download(self, id: str, /, *, options: RequestOptions | None = None) -> bytes:
         """Download an export."""
         return await self._call(OPERATIONS["privacy.exports.download"], (id,), None, options)
 
-    async def get(self, id: str, *, options: RequestOptions | None = None) -> PrivacyExport:
+    async def get(self, id: str, /, *, options: RequestOptions | None = None) -> PrivacyExport:
         """Retrieve an export."""
         return await self._call(OPERATIONS["privacy.exports.get"], (id,), None, options)
 
@@ -205,7 +205,7 @@ class AsyncPrivacyRestrictionsWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["privacy.restrictions.create"], (), params, options)
 
     async def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Restriction, ResponseMeta]:
         """Lift a restriction."""
         return await self._call(OPERATIONS["privacy.restrictions.delete"], (id,), None, options)
@@ -224,7 +224,7 @@ class AsyncPrivacyRestrictionsResource(AsyncResource):
         """Restrict processing of an address."""
         return await self._call(OPERATIONS["privacy.restrictions.create"], (), params, options)
 
-    async def delete(self, id: str, *, options: RequestOptions | None = None) -> Restriction:
+    async def delete(self, id: str, /, *, options: RequestOptions | None = None) -> Restriction:
         """Lift a restriction."""
         return await self._call(OPERATIONS["privacy.restrictions.delete"], (id,), None, options)
 

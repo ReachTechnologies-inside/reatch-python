@@ -34,13 +34,13 @@ class ApiKeysWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["api_keys.create"], (), params, options)
 
     def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[ApiKeyDeleted, ResponseMeta]:
         """Revoke an API key."""
         return self._call(OPERATIONS["api_keys.delete"], (id,), None, options)
 
     def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[ApiKey, ResponseMeta]:
         """Retrieve an API key."""
         return self._call(OPERATIONS["api_keys.get"], (id,), None, options)
@@ -54,6 +54,7 @@ class ApiKeysWithResponse(ResourceWithResponse):
     def update(
         self,
         id: str,
+        /,
         params: ApiKeysUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -75,11 +76,11 @@ class ApiKeysResource(Resource):
         """Create an API key."""
         return self._call(OPERATIONS["api_keys.create"], (), params, options)
 
-    def delete(self, id: str, *, options: RequestOptions | None = None) -> ApiKeyDeleted:
+    def delete(self, id: str, /, *, options: RequestOptions | None = None) -> ApiKeyDeleted:
         """Revoke an API key."""
         return self._call(OPERATIONS["api_keys.delete"], (id,), None, options)
 
-    def get(self, id: str, *, options: RequestOptions | None = None) -> ApiKey:
+    def get(self, id: str, /, *, options: RequestOptions | None = None) -> ApiKey:
         """Retrieve an API key."""
         return self._call(OPERATIONS["api_keys.get"], (id,), None, options)
 
@@ -92,6 +93,7 @@ class ApiKeysResource(Resource):
     def update(
         self,
         id: str,
+        /,
         params: ApiKeysUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,

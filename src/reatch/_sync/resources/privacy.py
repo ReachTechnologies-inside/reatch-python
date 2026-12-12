@@ -44,7 +44,7 @@ class PrivacyErasuresWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["privacy.erasures.create"], (), params, options)
 
     def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[PrivacyErasure, ResponseMeta]:
         """Retrieve an erasure."""
         return self._call(OPERATIONS["privacy.erasures.get"], (id,), None, options)
@@ -63,7 +63,7 @@ class PrivacyErasuresResource(Resource):
         """Erase a data subject."""
         return self._call(OPERATIONS["privacy.erasures.create"], (), params, options)
 
-    def get(self, id: str, *, options: RequestOptions | None = None) -> PrivacyErasure:
+    def get(self, id: str, /, *, options: RequestOptions | None = None) -> PrivacyErasure:
         """Retrieve an erasure."""
         return self._call(OPERATIONS["privacy.erasures.get"], (id,), None, options)
 
@@ -78,13 +78,13 @@ class PrivacyExportsWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["privacy.exports.create"], (), params, options)
 
     def download(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[bytes, ResponseMeta]:
         """Download an export."""
         return self._call(OPERATIONS["privacy.exports.download"], (id,), None, options)
 
     def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[PrivacyExport, ResponseMeta]:
         """Retrieve an export."""
         return self._call(OPERATIONS["privacy.exports.get"], (id,), None, options)
@@ -103,11 +103,11 @@ class PrivacyExportsResource(Resource):
         """Export a data subject's data."""
         return self._call(OPERATIONS["privacy.exports.create"], (), params, options)
 
-    def download(self, id: str, *, options: RequestOptions | None = None) -> bytes:
+    def download(self, id: str, /, *, options: RequestOptions | None = None) -> bytes:
         """Download an export."""
         return self._call(OPERATIONS["privacy.exports.download"], (id,), None, options)
 
-    def get(self, id: str, *, options: RequestOptions | None = None) -> PrivacyExport:
+    def get(self, id: str, /, *, options: RequestOptions | None = None) -> PrivacyExport:
         """Retrieve an export."""
         return self._call(OPERATIONS["privacy.exports.get"], (id,), None, options)
 
@@ -206,7 +206,7 @@ class PrivacyRestrictionsWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["privacy.restrictions.create"], (), params, options)
 
     def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Restriction, ResponseMeta]:
         """Lift a restriction."""
         return self._call(OPERATIONS["privacy.restrictions.delete"], (id,), None, options)
@@ -225,7 +225,7 @@ class PrivacyRestrictionsResource(Resource):
         """Restrict processing of an address."""
         return self._call(OPERATIONS["privacy.restrictions.create"], (), params, options)
 
-    def delete(self, id: str, *, options: RequestOptions | None = None) -> Restriction:
+    def delete(self, id: str, /, *, options: RequestOptions | None = None) -> Restriction:
         """Lift a restriction."""
         return self._call(OPERATIONS["privacy.restrictions.delete"], (id,), None, options)
 

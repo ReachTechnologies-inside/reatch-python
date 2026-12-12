@@ -11,6 +11,7 @@ from reatch._async import _pagination
 from reatch._async.resources._base import AsyncResource, AsyncResourceWithResponse
 from reatch._generated.operations import OPERATIONS
 from reatch._generated.types import (
+    UnknownWebhookEvent,
     Webhook,
     WebhookAttempt,
     WebhookCreated,
@@ -38,6 +39,7 @@ class AsyncWebhooksDeliveriesAttemptsWithResponse(AsyncResourceWithResponse):
         self,
         webhook_id: str,
         delivery_id: str,
+        /,
         params: WebhooksDeliveriesAttemptsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -65,6 +67,7 @@ class AsyncWebhooksDeliveriesAttemptsResource(AsyncResource):
         self,
         webhook_id: str,
         delivery_id: str,
+        /,
         params: WebhooksDeliveriesAttemptsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -89,7 +92,7 @@ class AsyncWebhooksDeliveriesWithResponse(AsyncResourceWithResponse):
         self.attempts = AsyncWebhooksDeliveriesAttemptsWithResponse(client)
 
     async def get(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDelivery, ResponseMeta]:
         """Retrieve a delivery."""
         return await self._call(
@@ -105,6 +108,7 @@ class AsyncWebhooksDeliveriesWithResponse(AsyncResourceWithResponse):
     async def list(
         self,
         webhook_id: str,
+        /,
         params: WebhooksDeliveriesListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -115,7 +119,7 @@ class AsyncWebhooksDeliveriesWithResponse(AsyncResourceWithResponse):
         )
 
     async def replay(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDelivery, ResponseMeta]:
         """Replay a delivery."""
         return await self._call(
@@ -138,7 +142,7 @@ class AsyncWebhooksDeliveriesResource(AsyncResource):
         self.with_response = AsyncWebhooksDeliveriesWithResponse(client)
 
     async def get(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> WebhookDelivery:
         """Retrieve a delivery."""
         return await self._call(
@@ -154,6 +158,7 @@ class AsyncWebhooksDeliveriesResource(AsyncResource):
     def list(
         self,
         webhook_id: str,
+        /,
         params: WebhooksDeliveriesListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -162,7 +167,7 @@ class AsyncWebhooksDeliveriesResource(AsyncResource):
         return self._page(OPERATIONS["webhooks.deliveries.list"], (webhook_id,), params, options)
 
     async def replay(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> WebhookDelivery:
         """Replay a delivery."""
         return await self._call(
@@ -190,13 +195,13 @@ class AsyncWebhooksWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["webhooks.create"], (), params, options)
 
     async def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDeleted, ResponseMeta]:
         """Delete a webhook endpoint."""
         return await self._call(OPERATIONS["webhooks.delete"], (id,), None, options)
 
     async def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Webhook, ResponseMeta]:
         """Retrieve a webhook endpoint."""
         return await self._call(OPERATIONS["webhooks.get"], (id,), None, options)
@@ -208,13 +213,13 @@ class AsyncWebhooksWithResponse(AsyncResourceWithResponse):
         return await self._page(OPERATIONS["webhooks.list"], (), params, options)
 
     async def rotate_secret(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookSecretRotated, ResponseMeta]:
         """Rotate the signing secret."""
         return await self._call(OPERATIONS["webhooks.rotate_secret"], (id,), None, options)
 
     async def test(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDelivery, ResponseMeta]:
         """Send a test event."""
         return await self._call(OPERATIONS["webhooks.test"], (id,), None, options)
@@ -222,6 +227,7 @@ class AsyncWebhooksWithResponse(AsyncResourceWithResponse):
     async def update(
         self,
         id: str,
+        /,
         params: WebhooksUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -244,11 +250,11 @@ class AsyncWebhooksResource(AsyncResource):
         """Create a webhook endpoint."""
         return await self._call(OPERATIONS["webhooks.create"], (), params, options)
 
-    async def delete(self, id: str, *, options: RequestOptions | None = None) -> WebhookDeleted:
+    async def delete(self, id: str, /, *, options: RequestOptions | None = None) -> WebhookDeleted:
         """Delete a webhook endpoint."""
         return await self._call(OPERATIONS["webhooks.delete"], (id,), None, options)
 
-    async def get(self, id: str, *, options: RequestOptions | None = None) -> Webhook:
+    async def get(self, id: str, /, *, options: RequestOptions | None = None) -> Webhook:
         """Retrieve a webhook endpoint."""
         return await self._call(OPERATIONS["webhooks.get"], (id,), None, options)
 
@@ -259,18 +265,19 @@ class AsyncWebhooksResource(AsyncResource):
         return self._page(OPERATIONS["webhooks.list"], (), params, options)
 
     async def rotate_secret(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> WebhookSecretRotated:
         """Rotate the signing secret."""
         return await self._call(OPERATIONS["webhooks.rotate_secret"], (id,), None, options)
 
-    async def test(self, id: str, *, options: RequestOptions | None = None) -> WebhookDelivery:
+    async def test(self, id: str, /, *, options: RequestOptions | None = None) -> WebhookDelivery:
         """Send a test event."""
         return await self._call(OPERATIONS["webhooks.test"], (id,), None, options)
 
     async def update(
         self,
         id: str,
+        /,
         params: WebhooksUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -285,7 +292,7 @@ class AsyncWebhooksResource(AsyncResource):
         headers: Mapping[str, str] | SupportsGet,
         secret: str,
         tolerance_seconds: int = DEFAULT_TOLERANCE_SECONDS,
-    ) -> WebhookEvent:
+    ) -> WebhookEvent | UnknownWebhookEvent:
         """Verify a webhook signature locally and return its event (no request is sent)."""
         return verify(
             payload=payload, headers=headers, secret=secret, tolerance_seconds=tolerance_seconds

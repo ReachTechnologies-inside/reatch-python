@@ -31,6 +31,7 @@ class AsyncDomainsDnsSetupWithResponse(AsyncResourceWithResponse):
     async def cloudflare(
         self,
         domain_id: str,
+        /,
         params: DomainsDnsSetupCloudflareParams,
         *,
         options: RequestOptions | None = None,
@@ -51,6 +52,7 @@ class AsyncDomainsDnsSetupResource(AsyncResource):
     async def cloudflare(
         self,
         domain_id: str,
+        /,
         params: DomainsDnsSetupCloudflareParams,
         *,
         options: RequestOptions | None = None,
@@ -75,13 +77,13 @@ class AsyncDomainsWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["domains.create"], (), params, options)
 
     async def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[DomainDeleted, ResponseMeta]:
         """Delete a domain."""
         return await self._call(OPERATIONS["domains.delete"], (id,), None, options)
 
     async def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Domain, ResponseMeta]:
         """Retrieve a domain."""
         return await self._call(OPERATIONS["domains.get"], (id,), None, options)
@@ -95,6 +97,7 @@ class AsyncDomainsWithResponse(AsyncResourceWithResponse):
     async def update(
         self,
         id: str,
+        /,
         params: DomainsUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -103,7 +106,7 @@ class AsyncDomainsWithResponse(AsyncResourceWithResponse):
         return await self._call(OPERATIONS["domains.update"], (id,), params, options)
 
     async def verify(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[DomainVerifyAccepted, ResponseMeta]:
         """Request a DNS check now."""
         return await self._call(OPERATIONS["domains.verify"], (id,), None, options)
@@ -123,11 +126,11 @@ class AsyncDomainsResource(AsyncResource):
         """Add a domain."""
         return await self._call(OPERATIONS["domains.create"], (), params, options)
 
-    async def delete(self, id: str, *, options: RequestOptions | None = None) -> DomainDeleted:
+    async def delete(self, id: str, /, *, options: RequestOptions | None = None) -> DomainDeleted:
         """Delete a domain."""
         return await self._call(OPERATIONS["domains.delete"], (id,), None, options)
 
-    async def get(self, id: str, *, options: RequestOptions | None = None) -> Domain:
+    async def get(self, id: str, /, *, options: RequestOptions | None = None) -> Domain:
         """Retrieve a domain."""
         return await self._call(OPERATIONS["domains.get"], (id,), None, options)
 
@@ -140,6 +143,7 @@ class AsyncDomainsResource(AsyncResource):
     async def update(
         self,
         id: str,
+        /,
         params: DomainsUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -148,7 +152,7 @@ class AsyncDomainsResource(AsyncResource):
         return await self._call(OPERATIONS["domains.update"], (id,), params, options)
 
     async def verify(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> DomainVerifyAccepted:
         """Request a DNS check now."""
         return await self._call(OPERATIONS["domains.verify"], (id,), None, options)

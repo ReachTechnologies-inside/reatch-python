@@ -35,7 +35,7 @@ class EmailsAttachmentsWithResponse(ResourceWithResponse):
     """`client.emails.attachments` with the response metadata."""
 
     def get(
-        self, email_id: str, attachment_id: str, *, options: RequestOptions | None = None
+        self, email_id: str, attachment_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Attachment, ResponseMeta]:
         """Retrieve an attachment."""
         return self._call(
@@ -49,7 +49,7 @@ class EmailsAttachmentsWithResponse(ResourceWithResponse):
         )
 
     def list(
-        self, email_id: str, *, options: RequestOptions | None = None
+        self, email_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[AttachmentList, ResponseMeta]:
         """List the attachments of an email."""
         return self._call(OPERATIONS["emails.attachments.list"], (email_id,), None, options)
@@ -63,7 +63,7 @@ class EmailsAttachmentsResource(Resource):
         self.with_response = EmailsAttachmentsWithResponse(client)
 
     def get(
-        self, email_id: str, attachment_id: str, *, options: RequestOptions | None = None
+        self, email_id: str, attachment_id: str, /, *, options: RequestOptions | None = None
     ) -> Attachment:
         """Retrieve an attachment."""
         return self._call(
@@ -76,7 +76,9 @@ class EmailsAttachmentsResource(Resource):
             options,
         )
 
-    def list(self, email_id: str, *, options: RequestOptions | None = None) -> AttachmentList:
+    def list(
+        self, email_id: str, /, *, options: RequestOptions | None = None
+    ) -> AttachmentList:
         """List the attachments of an email."""
         return self._call(OPERATIONS["emails.attachments.list"], (email_id,), None, options)
 
@@ -87,6 +89,7 @@ class EmailsEventsWithResponse(ResourceWithResponse):
     def list(
         self,
         email_id: str,
+        /,
         params: EmailsEventsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -105,6 +108,7 @@ class EmailsEventsResource(Resource):
     def list(
         self,
         email_id: str,
+        /,
         params: EmailsEventsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -119,6 +123,7 @@ class EmailsRecipientsWithResponse(ResourceWithResponse):
     def list(
         self,
         email_id: str,
+        /,
         params: EmailsRecipientsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -137,6 +142,7 @@ class EmailsRecipientsResource(Resource):
     def list(
         self,
         email_id: str,
+        /,
         params: EmailsRecipientsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -155,13 +161,13 @@ class EmailsWithResponse(ResourceWithResponse):
         self.recipients = EmailsRecipientsWithResponse(client)
 
     def cancel(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Email, ResponseMeta]:
         """Cancel a scheduled email."""
         return self._call(OPERATIONS["emails.cancel"], (id,), None, options)
 
     def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Email, ResponseMeta]:
         """Retrieve an email."""
         return self._call(OPERATIONS["emails.get"], (id,), None, options)
@@ -185,7 +191,7 @@ class EmailsWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["emails.send"], (), params, options)
 
     def update(
-        self, id: str, params: EmailsUpdateParams, *, options: RequestOptions | None = None
+        self, id: str, /, params: EmailsUpdateParams, *, options: RequestOptions | None = None
     ) -> tuple[Email, ResponseMeta]:
         """Reschedule an email."""
         return self._call(OPERATIONS["emails.update"], (id,), params, options)
@@ -201,11 +207,11 @@ class EmailsResource(Resource):
         self.recipients = EmailsRecipientsResource(client)
         self.with_response = EmailsWithResponse(client)
 
-    def cancel(self, id: str, *, options: RequestOptions | None = None) -> Email:
+    def cancel(self, id: str, /, *, options: RequestOptions | None = None) -> Email:
         """Cancel a scheduled email."""
         return self._call(OPERATIONS["emails.cancel"], (id,), None, options)
 
-    def get(self, id: str, *, options: RequestOptions | None = None) -> Email:
+    def get(self, id: str, /, *, options: RequestOptions | None = None) -> Email:
         """Retrieve an email."""
         return self._call(OPERATIONS["emails.get"], (id,), None, options)
 
@@ -228,7 +234,7 @@ class EmailsResource(Resource):
         return self._call(OPERATIONS["emails.send"], (), params, options)
 
     def update(
-        self, id: str, params: EmailsUpdateParams, *, options: RequestOptions | None = None
+        self, id: str, /, params: EmailsUpdateParams, *, options: RequestOptions | None = None
     ) -> Email:
         """Reschedule an email."""
         return self._call(OPERATIONS["emails.update"], (id,), params, options)

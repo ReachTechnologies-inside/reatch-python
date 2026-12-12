@@ -12,6 +12,7 @@ from reatch._sync import _pagination
 from reatch._sync.resources._base import Resource, ResourceWithResponse
 from reatch._generated.operations import OPERATIONS
 from reatch._generated.types import (
+    UnknownWebhookEvent,
     Webhook,
     WebhookAttempt,
     WebhookCreated,
@@ -39,6 +40,7 @@ class WebhooksDeliveriesAttemptsWithResponse(ResourceWithResponse):
         self,
         webhook_id: str,
         delivery_id: str,
+        /,
         params: WebhooksDeliveriesAttemptsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -66,6 +68,7 @@ class WebhooksDeliveriesAttemptsResource(Resource):
         self,
         webhook_id: str,
         delivery_id: str,
+        /,
         params: WebhooksDeliveriesAttemptsListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -90,7 +93,7 @@ class WebhooksDeliveriesWithResponse(ResourceWithResponse):
         self.attempts = WebhooksDeliveriesAttemptsWithResponse(client)
 
     def get(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDelivery, ResponseMeta]:
         """Retrieve a delivery."""
         return self._call(
@@ -106,6 +109,7 @@ class WebhooksDeliveriesWithResponse(ResourceWithResponse):
     def list(
         self,
         webhook_id: str,
+        /,
         params: WebhooksDeliveriesListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -116,7 +120,7 @@ class WebhooksDeliveriesWithResponse(ResourceWithResponse):
         )
 
     def replay(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDelivery, ResponseMeta]:
         """Replay a delivery."""
         return self._call(
@@ -139,7 +143,7 @@ class WebhooksDeliveriesResource(Resource):
         self.with_response = WebhooksDeliveriesWithResponse(client)
 
     def get(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> WebhookDelivery:
         """Retrieve a delivery."""
         return self._call(
@@ -155,6 +159,7 @@ class WebhooksDeliveriesResource(Resource):
     def list(
         self,
         webhook_id: str,
+        /,
         params: WebhooksDeliveriesListParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -163,7 +168,7 @@ class WebhooksDeliveriesResource(Resource):
         return self._page(OPERATIONS["webhooks.deliveries.list"], (webhook_id,), params, options)
 
     def replay(
-        self, webhook_id: str, delivery_id: str, *, options: RequestOptions | None = None
+        self, webhook_id: str, delivery_id: str, /, *, options: RequestOptions | None = None
     ) -> WebhookDelivery:
         """Replay a delivery."""
         return self._call(
@@ -191,13 +196,13 @@ class WebhooksWithResponse(ResourceWithResponse):
         return self._call(OPERATIONS["webhooks.create"], (), params, options)
 
     def delete(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDeleted, ResponseMeta]:
         """Delete a webhook endpoint."""
         return self._call(OPERATIONS["webhooks.delete"], (id,), None, options)
 
     def get(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[Webhook, ResponseMeta]:
         """Retrieve a webhook endpoint."""
         return self._call(OPERATIONS["webhooks.get"], (id,), None, options)
@@ -209,13 +214,13 @@ class WebhooksWithResponse(ResourceWithResponse):
         return self._page(OPERATIONS["webhooks.list"], (), params, options)
 
     def rotate_secret(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookSecretRotated, ResponseMeta]:
         """Rotate the signing secret."""
         return self._call(OPERATIONS["webhooks.rotate_secret"], (id,), None, options)
 
     def test(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> tuple[WebhookDelivery, ResponseMeta]:
         """Send a test event."""
         return self._call(OPERATIONS["webhooks.test"], (id,), None, options)
@@ -223,6 +228,7 @@ class WebhooksWithResponse(ResourceWithResponse):
     def update(
         self,
         id: str,
+        /,
         params: WebhooksUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -245,11 +251,11 @@ class WebhooksResource(Resource):
         """Create a webhook endpoint."""
         return self._call(OPERATIONS["webhooks.create"], (), params, options)
 
-    def delete(self, id: str, *, options: RequestOptions | None = None) -> WebhookDeleted:
+    def delete(self, id: str, /, *, options: RequestOptions | None = None) -> WebhookDeleted:
         """Delete a webhook endpoint."""
         return self._call(OPERATIONS["webhooks.delete"], (id,), None, options)
 
-    def get(self, id: str, *, options: RequestOptions | None = None) -> Webhook:
+    def get(self, id: str, /, *, options: RequestOptions | None = None) -> Webhook:
         """Retrieve a webhook endpoint."""
         return self._call(OPERATIONS["webhooks.get"], (id,), None, options)
 
@@ -260,18 +266,19 @@ class WebhooksResource(Resource):
         return self._page(OPERATIONS["webhooks.list"], (), params, options)
 
     def rotate_secret(
-        self, id: str, *, options: RequestOptions | None = None
+        self, id: str, /, *, options: RequestOptions | None = None
     ) -> WebhookSecretRotated:
         """Rotate the signing secret."""
         return self._call(OPERATIONS["webhooks.rotate_secret"], (id,), None, options)
 
-    def test(self, id: str, *, options: RequestOptions | None = None) -> WebhookDelivery:
+    def test(self, id: str, /, *, options: RequestOptions | None = None) -> WebhookDelivery:
         """Send a test event."""
         return self._call(OPERATIONS["webhooks.test"], (id,), None, options)
 
     def update(
         self,
         id: str,
+        /,
         params: WebhooksUpdateParams | None = None,
         *,
         options: RequestOptions | None = None,
@@ -286,7 +293,7 @@ class WebhooksResource(Resource):
         headers: Mapping[str, str] | SupportsGet,
         secret: str,
         tolerance_seconds: int = DEFAULT_TOLERANCE_SECONDS,
-    ) -> WebhookEvent:
+    ) -> WebhookEvent | UnknownWebhookEvent:
         """Verify a webhook signature locally and return its event (no request is sent)."""
         return verify(
             payload=payload, headers=headers, secret=secret, tolerance_seconds=tolerance_seconds
