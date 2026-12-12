@@ -7,7 +7,12 @@ import reatch
 
 client = reatch.Client()  # reads REATCH_API_KEY
 client.emails.send(
-    {"from": "Lena <lena@acme.example>", "to": "jonas@example.de", "subject": "Hi", "html": "<p>Hi</p>"}
+    {
+        "from": "Lena <lena@acme.example>",
+        "to": "jonas@example.de",
+        "subject": "Hi",
+        "html": "<p>Hi</p>",
+    }
 )
 ```
 
